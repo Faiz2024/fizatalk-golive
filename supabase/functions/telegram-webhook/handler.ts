@@ -3160,7 +3160,11 @@ async function handleAdminBlockCommand(supabase: any, botToken: string, userId: 
   const duration = action === 'ban' && dm && ['temp', '14d', 'sementara'].includes(dm[1].toLowerCase()) ? 'temp' : 'perm';
   const reasonText = (dm ? (dm[2] || '').trim() : rest) || null;
   const { data, error } = await supabase.rpc('admin_set_user_block', { p_target: m[2], p_action: action, p_admin_id: userId, p_reason: reasonText, p_duration: duration });
-  if (error) return databaseFailureResponse(botToken, update);
+  if (error) {
+    console.error(`[AdminBlock] RPC error (${action} ${m[2]}):`, error);
+    await sendTelegramMessage(botToken, userId, `⚠️ Gagal memproses <code>/${action}</code>: <code>${escapeHtml(error.message || 'Database error')}</code>`);
+    return null;
+  }
   if (!data?.success) {
     await sendTelegramMessage(botToken, userId, data?.error === 'user_not_found' ? `❌ Pengguna <code>${escapeHtml(m[2])}</code> tidak ditemukan.` : '❌ Input tidak valid.');
     return null;
@@ -3505,7 +3509,7 @@ async function comprehensiveSearchAction(
       user_id: userId,
       joined_at: new Date().toISOString()
     });
-    await supabase.from('telegram_users').update({ state: 'waiting' }).eq('id', userId);
+    await supabase.from('telegram_users').update({ state: 'waiting', partner_id: null }).eq('id', userId);
     return { success: false, handled: true };
   }
 
@@ -3800,7 +3804,7 @@ async function autoSearchPartner(supabase: any, botToken: string, userId: number
     console.error('AutoSearch Error:', error);
     // Fallback: Masukkan ke antrian secara manual jika RPC error
     await supabase.from('waiting_queue').upsert({ user_id: userId, joined_at: new Date().toISOString() });
-    await supabase.from('telegram_users').update({ state: 'waiting' }).eq('id', userId);
+    await supabase.from('telegram_users').update({ state: 'waiting', partner_id: null }).eq('id', userId);
     return;
   }
 
@@ -4574,7 +4578,7 @@ async function executeChatStop(supabase: any, botToken: string, userId: number, 
   if (stopUserData?.state !== 'chatting') {
     if (stopUserData?.state === 'waiting') {
       await supabase.from('waiting_queue').delete().eq('user_id', userId);
-      await supabase.from('telegram_users').update({ state: 'idle' }).eq('id', userId);
+      await supabase.from('telegram_users').update({ state: 'idle', partner_id: null }).eq('id', userId);
     }
 
     const startKeyboard = {
