@@ -232,6 +232,7 @@
 - [x] Jalankan 6 tes keyboard dan deploy `telegram-webhook`.
 
 ## Re-engagement bertahap (28 Nov 2026)
-- [ ] Terapkan prioritas inaktif ≥3 hari, rotasi pengguna lama, batch maksimal 50, pacing, dan penghentian saat Telegram membatasi.
-- [ ] Blokir/buka blokir melalui RPC tanpa menghapus sanksi; pengaman transaksi menggantung PostgreSQL.
-- [ ] Uji aturan, migrasi, deploy fungsi, dan catat kebutuhan redeploy Railway.
+- [x] Terapkan prioritas inaktif ≥3 hari, rotasi 40 hangat/10 lama, batch maksimal 50 tiap 10 menit pada 11.00–21.59 WIB, pacing 1,5 detik, serta berhenti saat Telegram membatasi atau transport gagal.
+- [x] Blokir/buka blokir melalui RPC tanpa menghapus sanksi; penanda 2099, reset aktivitas saat unblock, dan pengaman transaksi menggantung 20 detik pada peran koneksi aplikasi (berlaku untuk koneksi baru).
+- [x] 67 regresi bot/Railway lulus; uji aturan database nyata dibatalkan seluruhnya tanpa akun tersisa; deploy dua fungsi dan verifikasi HTTP 200 saat jam senyap serta penolakan webhook palsu HTTP 403.
+- [ ] Aktifkan pacing dan event membership terbaru pada Railway lalu verifikasi blokir/buka blokir serta pengiriman Telegram nyata — memerlukan redeploy Railway dan interaksi akun Telegram; akses deployment/akun tidak tersedia dalam sesi ini.

@@ -31,12 +31,12 @@ interface TelegramSendPhotoResponse {
 export async function handleReengageUsers(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
 
-  if (!botToken) {
-    return new Response(JSON.stringify({ error: "TELEGRAM_BOT_TOKEN is not configured" }), {
+  if (!botToken || !supabaseUrl || !supabaseKey) {
+    return new Response(JSON.stringify({ error: "Bot configuration is missing" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
@@ -49,8 +49,7 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
 
   const isAuthorized = 
     (cronSecretHeader === expectedCronSecret) || 
-    (authHeader && authHeader === `Bearer ${supabaseKey}`) ||
-    false;
+    authHeader === `Bearer ${supabaseKey}`;
 
   if (!isAuthorized) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
@@ -65,14 +64,15 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
     });
   }
   running = true;
-  const supabase = getServiceClient(supabaseUrl, supabaseKey);
 
   try {
+    const supabase = getServiceClient(supabaseUrl, supabaseKey);
     // 1. Ambil cached file_ids dan base asset URL dari bot_settings (hanya key reengage_*)
-    const { data: settingsData } = await supabase
+    const { data: settingsData, error: settingsError } = await supabase
       .from("bot_settings")
       .select("key, value")
       .like("key", "reengage_%");
+    if (settingsError) throw settingsError;
 
     const settings = (settingsData ?? []).reduce((acc, curr) => {
       acc[curr.key] = curr.value;
@@ -121,10 +121,9 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
     });
 
     // One bounded atomic claim; no chaining or parallel blast.
-    let users: any[] = [];
     const { data, error } = await supabase.rpc("claim_reengagement_drip", { p_limit: REENGAGEMENT_BATCH });
     if (error) throw error;
-    users = data ?? [];
+    const users: any[] = data ?? [];
 
     if (users.length === 0) {
       return new Response(JSON.stringify({ message: "No inactive users found for re-engagement" }), {
@@ -206,6 +205,7 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
 
     const processed = await runReengagementDrip(users, processUser);
     for (const user of users.slice(processed)) {
+      errorCount++;
       results.push(resultFor(user, "error", null));
     }
 
