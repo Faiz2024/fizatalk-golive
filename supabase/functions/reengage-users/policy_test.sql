@@ -4,10 +4,10 @@ DECLARE receipts jsonb; n integer; response jsonb; claim_time timestamptz;
 BEGIN
   BEGIN
     INSERT INTO public.telegram_users(id,first_name,last_active,state)
-    SELECT -900000-g, 'reengagement-test', now()-interval '3 days'-g*interval '1 second','idle'
+    SELECT -900000-g, 'reengagement-test', now()-interval '3 days'-g*interval '1 microsecond','idle'
     FROM generate_series(1,40) g;
     INSERT INTO public.telegram_users(id,first_name,last_active,state)
-    SELECT -901000-g, 'reengagement-test', now()-interval '100 days'-g*interval '1 second','idle'
+    SELECT -901000-g, 'reengagement-test', now()-interval '100 days'-g*interval '1 microsecond','idle'
     FROM generate_series(1,10) g;
     INSERT INTO public.telegram_users(id,last_active,state,last_reengagement_sent_at)
     VALUES (-902001,now()-interval '2 days','idle',NULL),
@@ -23,7 +23,7 @@ BEGIN
     SELECT jsonb_agg(to_jsonb(d)) INTO receipts FROM public.claim_reengagement_drip(1000) d;
     IF jsonb_array_length(receipts)<>50 THEN RAISE EXCEPTION 'Expected cap 50'; END IF;
     SELECT count(*) INTO n FROM jsonb_array_elements(receipts) r WHERE (r->>'id')::bigint BETWEEN -900040 AND -900001;
-    IF n<>40 THEN RAISE EXCEPTION 'Expected 40 warm users inactive at least 3 days'; END IF;
+    IF n<>40 THEN RAISE EXCEPTION 'Expected 40 warm users inactive at least 3 days, got %',n; END IF;
     SELECT count(*) INTO n FROM jsonb_array_elements(receipts) r WHERE (r->>'id')::bigint BETWEEN -901010 AND -901001;
     IF n<>10 THEN RAISE EXCEPTION 'Expected 10 users inactive 100 days'; END IF;
     IF EXISTS(SELECT 1 FROM jsonb_array_elements(receipts) r WHERE (r->>'id')::bigint IN (-902001,-902002,-902003,-902004)) THEN
