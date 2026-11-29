@@ -1445,6 +1445,15 @@ export type Database = {
         Returns: Json
       }
       cleanup_inactive_users: { Args: never; Returns: undefined }
+      cleanup_zombie_states: {
+        Args: never
+        Returns: {
+          chatting_fixed: number
+          idle_fixed: number
+          total_fixed: number
+          waiting_fixed: number
+        }[]
+      }
       complete_channel_post_generation: {
         Args: { p_content: string; p_post_id: string; p_summary?: Json }
         Returns: boolean
