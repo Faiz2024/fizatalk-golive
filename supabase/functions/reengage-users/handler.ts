@@ -1,5 +1,6 @@
 import { getServiceClient } from "../_shared/service-client.ts";
 import { REENGAGEMENT_BATCH, reengagementWindow, runReengagementDrip } from "../_shared/reengagement-policy.ts";
+import { loadReengagementTemplates, personalizeReengagementText } from "../_shared/reengagement-agent-policy.ts";
 
 let running = false;
 let cooldownUntil = 0;
@@ -79,46 +80,11 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
       return acc;
     }, {} as Record<string, string>);
 
-    // 2. Siapkan template promosi dengan fallback URL publik yang dijamin 200 OK
-    const templates = [
-      {
-        imageKey: "cute_pleading_cat",
-        imageUrl: settings["reengage_url_cute_pleading_cat"] || "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=800",
-        text: "Sayang!!! 🥺\n\nKangen deh, udah lama kita gak chatan bareng... Kamu kemana aja sih? 🥺👉👈\n\nYuk cari teman ngobrol atau partner seru baru sekarang! Banyak yang nyariin kamu lho...",
-        buttonText: "Temui Dia Kembali 🥺",
-        buttonCallback: "reengage:cute_pleading_cat"
-      },
-      {
-        imageKey: "mysterious_gift_box",
-        imageUrl: settings["reengage_url_mysterious_gift_box"] || "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=800",
-        text: "Ada yang mau ngirimin hadiah spesial ke kamu! 🎁✨\n\nPenasaran siapa dan apa hadiahnya? Jangan sampai terlewat lho, langsung cari tahu partner kamu sekarang juga!",
-        buttonText: "Cari Hadiahnya 🎁",
-        buttonCallback: "reengage:mysterious_gift_box"
-      },
-      {
-        imageKey: "grumpy_cute_cat",
-        imageUrl: settings["reengage_url_grumpy_cute_cat"] || "https://images.unsplash.com/photo-1513360309081-36f5e878fc9e?w=800",
-        text: "Kamu darimana aja sih? 😤\n\nKok tega ninggalin aku sendirian di sini... Cepat kembali dan jawab aku sekarang! Aku udah siapin partner yang cocok banget buat kamu.",
-        buttonText: "Jawab Sekarang 😤",
-        buttonCallback: "reengage:grumpy_cute_cat"
-      },
-      {
-        imageKey: "social_match_hearts",
-        imageUrl: settings["reengage_url_social_match_hearts"] || "https://images.unsplash.com/photo-1518199266791-5375a83190b7?w=800",
-        text: "Banyak partner baru yang lagi nungguin kamu nih! ⚡🔥\n\nAda yang cocok banget sama kriteria kamu. Yuk, mulai cari partner baru dan langsung ngobrol seru!",
-        buttonText: "Mulai Cari Partner ⚡",
-        buttonCallback: "reengage:social_match_hearts"
-      }
-    ];
-
-    // Cache file_id lokal untuk loop eksekusi saat ini
-    const cachedFileIds: Record<string, string> = {};
-    templates.forEach(t => {
-      const dbKey = `reengage_file_id_${t.imageKey}`;
-      if (settings[dbKey]) {
-        cachedFileIds[t.imageKey] = settings[dbKey];
-      }
-    });
+    // 2. Empat template aktif dibaca sekali per batch; fallback lama tetap tersedia.
+    const templates = loadReengagementTemplates(settings);
+    const cachedFileIds: Record<string, string> = Object.fromEntries(
+      templates.map((template) => [template.key, template.fileId]),
+    );
 
     // One bounded atomic claim; no chaining or parallel blast.
     const { data, error } = await supabase.rpc("claim_reengagement_drip", { p_limit: REENGAGEMENT_BATCH });
@@ -132,17 +98,16 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
     }
 
     let successCount = 0, blockedCount = 0, errorCount = 0;
-    const results: { id: number; status: string; message_id: number | null; prev: string | null; claimed_at: string; last_active: string }[] = [];
-    const resultFor = (user: any, status: string, messageId: number | null) => ({
+    const results: { id: number; status: string; message_id: number | null; prev: string | null; claimed_at: string; last_active: string; template_key: string | null }[] = [];
+    const resultFor = (user: any, status: string, messageId: number | null, templateKey: string | null = null) => ({
       id: user.id, status, message_id: messageId, prev: user.prev_sent_at,
-      claimed_at: user.claimed_at, last_active: user.last_active,
+      claimed_at: user.claimed_at, last_active: user.last_active, template_key: templateKey,
     });
 
     const processUser = async (user: any): Promise<boolean> => {
       const template = templates[Math.floor(Math.random() * templates.length)];
-      const photoSource = cachedFileIds[template.imageKey] || template.imageUrl;
-      const safeName = String(user.first_name ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").trim();
-      const personalizedText = template.text.replace("Sayang!!!", safeName ? `${safeName} sayang!!!` : "Sayang!!!");
+      const photoSource = cachedFileIds[template.key] || template.imageUrl;
+      const personalizedText = personalizeReengagementText(template.text, user.first_name);
 
       try {
         const sendResp = await fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
@@ -154,23 +119,23 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
             photo: photoSource,
             caption: personalizedText,
             parse_mode: "HTML",
-            reply_markup: { inline_keyboard: [[{ text: template.buttonText, callback_data: template.buttonCallback }]] },
+            reply_markup: { inline_keyboard: [[{ text: template.buttonText, callback_data: `reengage:${template.key}` }]] },
           }),
         });
         const sendResult = (await sendResp.json()) as TelegramSendPhotoResponse;
 
         if (sendResult.ok && sendResult.result) {
           successCount++;
-          if (!cachedFileIds[template.imageKey] && sendResult.result.photo?.length) {
+          if (!cachedFileIds[template.key] && sendResult.result.photo?.length) {
             const fileId = sendResult.result.photo[sendResult.result.photo.length - 1]?.file_id;
             if (fileId) {
-              cachedFileIds[template.imageKey] = fileId;
+              cachedFileIds[template.key] = fileId;
               supabase.from("bot_settings").upsert({
-                key: `reengage_file_id_${template.imageKey}`, value: fileId, updated_at: new Date().toISOString(),
+                key: `reengage_file_id_${template.key}`, value: fileId, updated_at: new Date().toISOString(),
               }).then(() => {}, () => {});
             }
           }
-          results.push(resultFor(user, "sent", sendResult.result.message_id));
+          results.push(resultFor(user, "sent", sendResult.result.message_id, template.key));
           if (user.last_reengagement_message_id) {
             await fetch(`https://api.telegram.org/bot${botToken}/deleteMessage`, {
               method: "POST", headers: { "Content-Type": "application/json" },

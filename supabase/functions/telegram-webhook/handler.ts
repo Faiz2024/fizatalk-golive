@@ -23,6 +23,7 @@ import { isStaleWebhookUpdate, webhookDatabaseFailureStatus } from '../_shared/w
 import { formatCachedDailyAdminStats } from '../_shared/admin-stats-command.ts';
 import { isMessageFlooding } from '../_shared/message-flood-limiter.ts';
 import { handleChannelAgentCallback, handleChannelAgentMessage } from '../_shared/channel-agent-telegram.ts';
+import { handleReengagementAgentCallback, handleReengagementAgentMessage } from '../_shared/reengagement-agent-telegram.ts';
 import { handleBotMembership } from '../_shared/bot-membership.ts';
 import {
   buildPaymentMethodKeyboard as sharedPaymentMethodKeyboard,
@@ -4764,6 +4765,14 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       });
       if (channelAgentResponse) return channelAgentResponse;
 
+      const reengagementAgentResponse = await handleReengagementAgentCallback(query, {
+        db: supabase,
+        botToken,
+        adminChatId: Deno.env.get('TELEGRAM_CS_CHAT_ID'),
+        onDatabaseError: () => databaseFailureResponse(botToken, update),
+      });
+      if (reengagementAgentResponse) return reengagementAgentResponse;
+
       const reportResponse = await handleReportCallback(query, { db: supabase, call: (method, body) => tgCall(botToken, method, body), adminChat: Deno.env.get('TELEGRAM_CS_CHAT_ID') });
       if (reportResponse) {
         return reportResponse.status >= 500 ? databaseFailureResponse(botToken, update) : reportResponse;
@@ -7331,6 +7340,14 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       onDatabaseError: () => databaseFailureResponse(botToken, update),
     });
     if (channelAgentMessageResponse) return channelAgentMessageResponse;
+
+    const reengagementAgentMessageResponse = await handleReengagementAgentMessage(message, {
+      db: supabase,
+      botToken,
+      adminChatId: Deno.env.get('TELEGRAM_CS_CHAT_ID'),
+      onDatabaseError: () => databaseFailureResponse(botToken, update),
+    });
+    if (reengagementAgentMessageResponse) return reengagementAgentMessageResponse;
 
     // === FOTO PROFIL: command & alur (tidak aktif saat chatting) ===
     if (text === '/fotoprofil') {
