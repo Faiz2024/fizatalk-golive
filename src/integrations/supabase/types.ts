@@ -760,6 +760,96 @@ export type Database = {
           },
         ]
       }
+      reengagement_agent_cycles: {
+        Row: {
+          active_before: Json
+          admin_message_id: number | null
+          analysis_end: string
+          analysis_start: string
+          challengers: Json
+          champions: Json
+          created_at: string
+          error: string | null
+          id: string
+          lease_expires_at: string | null
+          lease_token: string | null
+          performance: Json
+          preview_message_ids: Json
+          resolved_at: string | null
+          resolved_by: number | null
+          status: string
+          updated_at: string
+          week_start: string
+        }
+        Insert: {
+          active_before?: Json
+          admin_message_id?: number | null
+          analysis_end: string
+          analysis_start: string
+          challengers?: Json
+          champions?: Json
+          created_at?: string
+          error?: string | null
+          id?: string
+          lease_expires_at?: string | null
+          lease_token?: string | null
+          performance?: Json
+          preview_message_ids?: Json
+          resolved_at?: string | null
+          resolved_by?: number | null
+          status?: string
+          updated_at?: string
+          week_start: string
+        }
+        Update: {
+          active_before?: Json
+          admin_message_id?: number | null
+          analysis_end?: string
+          analysis_start?: string
+          challengers?: Json
+          champions?: Json
+          created_at?: string
+          error?: string | null
+          id?: string
+          lease_expires_at?: string | null
+          lease_token?: string | null
+          performance?: Json
+          preview_message_ids?: Json
+          resolved_at?: string | null
+          resolved_by?: number | null
+          status?: string
+          updated_at?: string
+          week_start?: string
+        }
+        Relationships: []
+      }
+      reengagement_agent_state: {
+        Row: {
+          created_at: string
+          job_key: string
+          pause_reason: string | null
+          resume_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          job_key: string
+          pause_reason?: string | null
+          resume_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          job_key?: string
+          pause_reason?: string | null
+          resume_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       reengagement_clicks: {
         Row: {
           clicked_at: string
@@ -831,6 +921,30 @@ export type Database = {
           sent_30d?: number
           sent_7d?: number
           sent_count?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      reengagement_template_daily_stats: {
+        Row: {
+          created_at: string
+          date: string
+          sent_count: number
+          template_key: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          date: string
+          sent_count?: number
+          template_key: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          sent_count?: number
+          template_key?: string
           updated_at?: string
         }
         Relationships: []
@@ -1420,6 +1534,10 @@ export type Database = {
         Returns: Json
       }
       claim_queued_channel_post: { Args: { p_post_id: string }; Returns: Json }
+      claim_reengagement_agent_weekly: {
+        Args: { p_force?: boolean; p_lease_seconds?: number }
+        Returns: Json
+      }
       claim_reengagement_batch: {
         Args: { p_limit: number }
         Returns: {
@@ -1457,6 +1575,15 @@ export type Database = {
       complete_channel_post_generation: {
         Args: { p_content: string; p_post_id: string; p_summary?: Json }
         Returns: boolean
+      }
+      complete_reengagement_agent_generation: {
+        Args: {
+          p_challengers: Json
+          p_champions: Json
+          p_cycle_id: string
+          p_lease_token: string
+        }
+        Returns: Json
       }
       comprehensive_search_action: {
         Args: {
@@ -1511,6 +1638,16 @@ export type Database = {
       }
       fail_channel_post_generation: {
         Args: { p_error: string; p_post_id: string }
+        Returns: undefined
+      }
+      fail_reengagement_agent_cycle: {
+        Args: {
+          p_cycle_id: string
+          p_error: string
+          p_lease_token: string
+          p_pause_kind?: string
+          p_resume_at?: string
+        }
         Returns: undefined
       }
       find_and_pair_partner: { Args: { p_user_id: number }; Returns: Json }
@@ -1634,11 +1771,16 @@ export type Database = {
         Args: { p_action: string; p_request_id: string }
         Returns: Json
       }
+      resolve_reengagement_agent_cycle: {
+        Args: { p_action: string; p_admin_id: number; p_cycle_id: string }
+        Returns: Json
+      }
       restoration_payment_allowed: {
         Args: { p_user_id: number }
         Returns: boolean
       }
       resume_channel_agent: { Args: never; Returns: undefined }
+      resume_reengagement_agent: { Args: never; Returns: undefined }
       search_or_next_partner: {
         Args: {
           p_first_name?: string
@@ -1668,6 +1810,14 @@ export type Database = {
       set_profile_flow: {
         Args: { p_flow: string; p_user_id: number }
         Returns: Json
+      }
+      set_reengagement_agent_admin_message: {
+        Args: {
+          p_cycle_id: string
+          p_message_id: number
+          p_preview_message_ids: Json
+        }
+        Returns: boolean
       }
       set_referral_cashout_admin_message: {
         Args: { p_message_id: number; p_request_id: string }
