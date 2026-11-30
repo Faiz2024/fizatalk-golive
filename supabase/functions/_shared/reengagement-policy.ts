@@ -35,3 +35,23 @@ export async function runReengagementDrip<T>(
   }
   return processed;
 }
+
+/** Pick a random template among least-sent candidates while avoiding the user's previous template. */
+export function pickBalancedReengagementTemplate<T extends { key: string }>(
+  templates: T[],
+  sentCounts: ReadonlyMap<string, number>,
+  lastTemplateKey?: string | null,
+  random: () => number = Math.random,
+): T {
+  if (templates.length === 0) throw new Error('Re-engagement templates cannot be empty');
+  const filtered = lastTemplateKey ? templates.filter(t => t.key !== lastTemplateKey) : templates;
+  const candidates = filtered.length > 0 ? filtered : templates;
+  let minCount = Infinity;
+  for (const template of candidates) {
+    const count = sentCounts.get(template.key) ?? 0;
+    if (count < minCount) minCount = count;
+  }
+  const leastSent = candidates.filter(t => (sentCounts.get(t.key) ?? 0) === minCount);
+  const idx = Math.min(leastSent.length - 1, Math.floor(Math.max(0, random()) * leastSent.length));
+  return leastSent[idx] ?? leastSent[0];
+}

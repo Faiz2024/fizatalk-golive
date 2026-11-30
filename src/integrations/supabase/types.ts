@@ -1115,6 +1115,7 @@ export type Database = {
           last_promo_sent_at: string | null
           last_reengagement_message_id: number | null
           last_reengagement_sent_at: string | null
+          last_reengagement_template: string | null
           location: string | null
           matched_at: string | null
           moderation_state: string
@@ -1180,6 +1181,7 @@ export type Database = {
           last_promo_sent_at?: string | null
           last_reengagement_message_id?: number | null
           last_reengagement_sent_at?: string | null
+          last_reengagement_template?: string | null
           location?: string | null
           matched_at?: string | null
           moderation_state?: string
@@ -1245,6 +1247,7 @@ export type Database = {
           last_promo_sent_at?: string | null
           last_reengagement_message_id?: number | null
           last_reengagement_sent_at?: string | null
+          last_reengagement_template?: string | null
           location?: string | null
           matched_at?: string | null
           moderation_state?: string
@@ -1555,6 +1558,7 @@ export type Database = {
           id: number
           last_active: string
           last_reengagement_message_id: number
+          last_reengagement_template: string
           prev_sent_at: string
         }[]
       }

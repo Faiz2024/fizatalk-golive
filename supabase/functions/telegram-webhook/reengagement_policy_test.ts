@@ -1,5 +1,10 @@
 import { assertEquals, assertRejects } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { privateBotMembership, reengagementWindow, runReengagementDrip } from '../_shared/reengagement-policy.ts';
+import {
+  pickBalancedReengagementTemplate,
+  privateBotMembership,
+  reengagementWindow,
+  runReengagementDrip,
+} from '../_shared/reengagement-policy.ts';
 import { handleBotMembership } from '../_shared/bot-membership.ts';
 
 const event = (status: string) => ({ my_chat_member: {
@@ -63,4 +68,34 @@ Deno.test('kegagalan membership tidak mengirim notifikasi seolah berhasil', asyn
   let sent = 0;
   await assertRejects(() => handleBotMembership(event('kicked'), { rpc: () => Promise.resolve({ error: new Error('busy') }) }, async () => { sent++; }));
   assertEquals(sent, 0);
+});
+Deno.test('pemilihan template merata di satu batch untuk 4 jenis', () => {
+  const templates = [{ key: 'a' }, { key: 'b' }, { key: 'c' }, { key: 'd' }];
+  const counts = new Map<string, number>();
+  let seed = 0.13;
+  const rng = () => { seed = (seed * 7 + 0.19) % 1; return seed; };
+  for (let i = 0; i < 40; i++) {
+    const chosen = pickBalancedReengagementTemplate(templates, counts, null, rng);
+    counts.set(chosen.key, (counts.get(chosen.key) ?? 0) + 1);
+  }
+  assertEquals(counts.get('a'), 10);
+  assertEquals(counts.get('b'), 10);
+  assertEquals(counts.get('c'), 10);
+  assertEquals(counts.get('d'), 10);
+});
+Deno.test('pengguna tidak mendapat template yang sama dua kali berturut-turut', () => {
+  const templates = [{ key: 'a' }, { key: 'b' }, { key: 'c' }, { key: 'd' }];
+  const counts = new Map<string, number>([['a', 0], ['b', 3], ['c', 3], ['d', 3]]);
+  const chosen = pickBalancedReengagementTemplate(templates, counts, 'a', () => 0);
+  assertEquals(chosen.key !== 'a', true);
+});
+Deno.test('pemilihan acak memecah seri ketika jumlah kirim sama', () => {
+  const templates = [{ key: 'a' }, { key: 'b' }, { key: 'c' }, { key: 'd' }];
+  const counts = new Map<string, number>();
+  assertEquals(pickBalancedReengagementTemplate(templates, counts, null, () => 0.01).key, 'a');
+  assertEquals(pickBalancedReengagementTemplate(templates, counts, null, () => 0.99).key, 'd');
+});
+Deno.test('fallback ke satu-satunya template jika hanya ada satu kandidat', () => {
+  const chosen = pickBalancedReengagementTemplate([{ key: 'only' }], new Map(), 'only', () => 0);
+  assertEquals(chosen.key, 'only');
 });

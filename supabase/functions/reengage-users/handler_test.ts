@@ -60,3 +60,54 @@ Deno.test('alur reengagement: claim, kirim, 403, simpan hasil; 429 menghentikan 
     names.forEach((name,i)=>{ const value=originalEnv[i]; if(value===undefined) Deno.env.delete(name); else Deno.env.set(name,value); });
   }
 });
+
+Deno.test('handler reengagement menghindari pengulangan template dan menjaga distribusi merata', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalNow = Date.now;
+  const names = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'TELEGRAM_BOT_TOKEN'];
+  const originalEnv = names.map(name => Deno.env.get(name));
+  Date.now = () => Date.parse('2026-11-28T13:00:00+07:00');
+  Deno.env.set('SUPABASE_URL', 'https://reengagement.example.invalid');
+  Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'test-only-not-a-real-key');
+  Deno.env.set('TELEGRAM_BOT_TOKEN', 'test-only-not-a-real-token');
+  const users = [
+    { id: 101, first_name: 'A', prev_sent_at: null, claimed_at: '2026-11-28T06:00:00+00:00', last_active: '2026-11-24T05:00:00+00:00', last_reengagement_template: 'cute_pleading_cat' },
+    { id: 102, first_name: 'B', prev_sent_at: null, claimed_at: '2026-11-28T06:00:00+00:00', last_active: '2026-11-24T05:00:00+00:00', last_reengagement_template: null },
+    { id: 103, first_name: 'C', prev_sent_at: null, claimed_at: '2026-11-28T06:00:00+00:00', last_active: '2026-11-24T05:00:00+00:00', last_reengagement_template: null },
+    { id: 104, first_name: 'D', prev_sent_at: null, claimed_at: '2026-11-28T06:00:00+00:00', last_active: '2026-11-24T05:00:00+00:00', last_reengagement_template: null },
+  ];
+  const batches: any[][] = [];
+  globalThis.fetch = (async (input, init) => {
+    const url = String(input);
+    const payload = init?.body ? JSON.parse(String(init.body)) : null;
+    let response: unknown;
+    if (url.includes('/bot_settings')) response = [];
+    else if (url.endsWith('/claim_reengagement_drip')) response = users;
+    else if (url.endsWith('/finish_reengagement_batch')) { batches.push(payload.p_results); response = null; }
+    else if (url.endsWith('/sendPhoto')) response = { ok: true, result: { message_id: payload.chat_id } };
+    else throw new Error(`Unexpected outgoing request: ${url}`);
+    return new Response(JSON.stringify(response), { headers: { 'Content-Type': 'application/json' } });
+  }) as typeof fetch;
+  try {
+    clearServiceClientsForTests();
+    const response = await handleReengageUsers(new Request('https://bot.example.invalid/reengage-users', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer test-only-not-a-real-key' },
+      body: '{}',
+    }));
+    assertEquals(response.status, 200);
+    const sent = batches[0];
+    assertEquals(sent.length, 4);
+    assertEquals(sent[0].template_key !== 'cute_pleading_cat', true);
+    assertEquals(new Set(sent.map(item => item.template_key)).size, 4);
+  } finally {
+    globalThis.fetch = originalFetch;
+    Date.now = originalNow;
+    clearServiceClientsForTests();
+    names.forEach((name, i) => {
+      const value = originalEnv[i];
+      if (value === undefined) Deno.env.delete(name);
+      else Deno.env.set(name, value);
+    });
+  }
+});

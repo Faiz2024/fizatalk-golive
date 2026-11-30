@@ -1,5 +1,10 @@
 import { getServiceClient } from "../_shared/service-client.ts";
-import { REENGAGEMENT_BATCH, reengagementWindow, runReengagementDrip } from "../_shared/reengagement-policy.ts";
+import {
+  REENGAGEMENT_BATCH,
+  pickBalancedReengagementTemplate,
+  reengagementWindow,
+  runReengagementDrip,
+} from "../_shared/reengagement-policy.ts";
 import { loadReengagementTemplates, personalizeReengagementText } from "../_shared/reengagement-agent-policy.ts";
 
 let running = false;
@@ -98,6 +103,7 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
     }
 
     let successCount = 0, blockedCount = 0, errorCount = 0;
+    const templateCounts = new Map<string, number>();
     const results: { id: number; status: string; message_id: number | null; prev: string | null; claimed_at: string; last_active: string; template_key: string | null }[] = [];
     const resultFor = (user: any, status: string, messageId: number | null, templateKey: string | null = null) => ({
       id: user.id, status, message_id: messageId, prev: user.prev_sent_at,
@@ -105,7 +111,11 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
     });
 
     const processUser = async (user: any): Promise<boolean> => {
-      const template = templates[Math.floor(Math.random() * templates.length)];
+      const template = pickBalancedReengagementTemplate(
+        templates,
+        templateCounts,
+        user.last_reengagement_template,
+      );
       const photoSource = cachedFileIds[template.key] || template.imageUrl;
       const personalizedText = personalizeReengagementText(template.text, user.first_name);
 
@@ -126,6 +136,7 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
 
         if (sendResult.ok && sendResult.result) {
           successCount++;
+          templateCounts.set(template.key, (templateCounts.get(template.key) ?? 0) + 1);
           if (!cachedFileIds[template.key] && sendResult.result.photo?.length) {
             const fileId = sendResult.result.photo[sendResult.result.photo.length - 1]?.file_id;
             if (fileId) {
