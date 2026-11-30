@@ -1,5 +1,11 @@
 # Roadmap
 
+## Agen optimasi re-engagement mingguan (30 Nov 2026)
+- [ ] Catat jumlah kirim aktual per template dan evaluasi CTR tujuh hari di database.
+- [ ] Buat dua teks/gambar penantang dengan AI; dua template terbaik tetap dipertahankan.
+- [ ] Kirim pratinjau dan pesan persetujuan tersemat ke admin; aktivasi hanya setelah persetujuan.
+- [ ] Jadwalkan siklus Senin 08.00 WIB, tambahkan penguncian/idempotensi, serta uji alur lengkap.
+
 ## Perbaikan build Railway (27 Nov 2026)
 - [x] Tambahkan Dockerfile bot di root dan arahkan railway.json ke Dockerfile tersebut, tanpa mengubah website atau aturan bot.
 - [x] Dua tes konfigurasi deploy dan 54 regresi Railway lulus; build preview OK. Build container dan bot produksi belum diverifikasi karena Docker/akses deployment Railway tidak tersedia.
