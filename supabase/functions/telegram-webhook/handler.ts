@@ -16,7 +16,11 @@ import {
 } from '../_shared/premium-packages.ts';
 import { getMessageContext } from '../_shared/message-context.ts';
 import { visiblePartnerPhoto } from '../_shared/profile-photo-visibility.ts';
-import { createSakurupiahWithQrisFallback, isSakurupiahInvoiceUsable } from '../_shared/sakurupiah-fallback.ts';
+import {
+  createSakurupiahWithQrisFallback,
+  isSakurupiahInvoiceUsable,
+  type SakurupiahMethod,
+} from '../_shared/sakurupiah-fallback.ts';
 import { buildEndChatKeyboard as sharedEndChatKeyboard, buildNextRatingRows, formatEndChatMessage, formatSearchingMessage } from '../_shared/end-chat-keyboard.ts';
 import { RECOVERY_PRICE_LABEL, RECOVERY_STARS, searchReportLockMessage, validRecoveryPayment } from '../_shared/recovery-policy.ts';
 import { isStaleWebhookUpdate, webhookDatabaseFailureStatus } from '../_shared/webhook-resilience.ts';
@@ -261,7 +265,7 @@ const SAKURUPIAH_CALLBACK_URL = Deno.env.get('SAKURUPIAH_CALLBACK_URL')
   || DEFAULT_SAKURUPIAH_CALLBACK_URL;
 
 interface SakurupiahInvoiceParams {
-  method: 'QRIS' | 'DANA' | 'GOPAY' | 'SHOPEEPAY' | 'OVO';
+  method: SakurupiahMethod;
   amount: number;
   merchantRef: string;
   productName: string;
@@ -819,7 +823,7 @@ async function handleSuccessfulStarsPayment(
 // Helper: Process Sakurupiah payment for premium
 async function processSakurupiahPremiumPayment(
   supabase: any, botToken: string, userId: number,
-  configKey: string, method: 'QRIS' | 'DANA' | 'GOPAY' | 'SHOPEEPAY' | 'OVO', // Update tipe data di sini 
+  configKey: string, method: SakurupiahMethod,
   queryId: string, message: any
 ): Promise<void> {
   const config = PREMIUM_PAY_CONFIG[configKey];
@@ -869,7 +873,7 @@ async function processSakurupiahPremiumPayment(
 
   if (!isSakurupiahInvoiceUsable(method, invoice)) {
     // Fallback terakhir: Pakasir (QRIS otomatis), lalu QRIS Manual.
-    console.log(`[PREMIUM] Sakurupiah QRIS failed, fallback to Pakasir: ${invoice.error || 'invoice unusable'}`);
+    console.log(`[PREMIUM] Sakurupiah QRIS failed (${attempt.attemptedChannels.join(' -> ')}), fallback to Pakasir: ${invoice.error || 'invoice unusable'}`);
     const pakasirOk = await sendPakasirQRISPayment(supabase, botToken, userId, 'prem', premReq.id, config.price, config.label, origCallback, requestedMethod);
     if (!pakasirOk) {
       console.log('[PREMIUM] Pakasir failed, fallback to QRIS Manual');
@@ -1984,7 +1988,7 @@ function getMessageByGender(gender: string | null) {
 // === SAKURUPIAH TOPUP PAYMENT HELPER ===
 async function processSakurupiahTopupPayment(
   supabase: any, botToken: string, userId: number,
-  amount: number, method: 'QRIS' | 'DANA' | 'GOPAY' | 'SHOPEEPAY' | 'OVO', // <--- Update di sini
+  amount: number, method: SakurupiahMethod,
   queryId: string, message: any
 ): Promise<void> {
   const COIN_PRICE = 10; // 1 koin = Rp 10
@@ -2033,7 +2037,7 @@ async function processSakurupiahTopupPayment(
 
   if (!isSakurupiahInvoiceUsable(method, invoice)) {
     // Fallback terakhir: Pakasir (QRIS otomatis), lalu QRIS Manual.
-    console.log(`[TOPUP] Sakurupiah QRIS failed, fallback to Pakasir: ${invoice.error || 'invoice unusable'}`);
+    console.log(`[TOPUP] Sakurupiah QRIS failed (${attempt.attemptedChannels.join(' -> ')}), fallback to Pakasir: ${invoice.error || 'invoice unusable'}`);
     const label = `Top-up ${amount.toLocaleString('id-ID')} Koin`;
     const pakasirOk = await sendPakasirQRISPayment(supabase, botToken, userId, 'topup', topupReq.id, totalPrice, label, `init_topup_${amount}`, requestedMethod);
     if (!pakasirOk) {
@@ -2120,7 +2124,7 @@ async function processSakurupiahTopupPayment(
 // === SAKURUPIAH FINE PAYMENT HELPER ===
 async function processSakurupiahFinePayment(
   supabase: any, botToken: string, userId: number,
-  method: 'QRIS' | 'DANA' | 'GOPAY' | 'SHOPEEPAY' | 'OVO', // <--- Update di sini
+  method: SakurupiahMethod,
   queryId: string, message: any
 ): Promise<void> {
   const FINE_AMOUNT = 10000;
@@ -2169,7 +2173,7 @@ async function processSakurupiahFinePayment(
 
   if (!isSakurupiahInvoiceUsable(method, invoice)) {
     // Fallback terakhir: Pakasir (QRIS otomatis), lalu QRIS Manual.
-    console.log(`[FINE] Sakurupiah QRIS failed, fallback to Pakasir: ${invoice.error || 'invoice unusable'}`);
+    console.log(`[FINE] Sakurupiah QRIS failed (${attempt.attemptedChannels.join(' -> ')}), fallback to Pakasir: ${invoice.error || 'invoice unusable'}`);
     const pakasirOk = await sendPakasirQRISPayment(supabase, botToken, userId, 'fine', fineReq.id, FINE_AMOUNT, 'Biaya Pemulihan Akun', 'pay_fine', requestedMethod);
     if (!pakasirOk) {
       console.log('[FINE] Pakasir failed, fallback to QRIS Manual');
