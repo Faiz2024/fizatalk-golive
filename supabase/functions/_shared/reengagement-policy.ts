@@ -1,4 +1,4 @@
-export const REENGAGEMENT_BATCH = 50;
+export const REENGAGEMENT_BATCH = 80;
 export const REENGAGEMENT_PACING_MS = 1500;
 export const REENGAGEMENT_BLOCKED_AT = '2099-12-31T00:00:00+07:00';
 
@@ -27,7 +27,7 @@ export async function runReengagementDrip<T>(
   const started = now();
   let processed = 0;
   for (const user of users.slice(0, REENGAGEMENT_BATCH)) {
-    if (now() - started >= 100_000 || !reengagementWindow(now())) break;
+    if (now() - started >= 130_000 || !reengagementWindow(now())) break;
     const keepGoing = await send(user);
     processed++;
     if (!keepGoing) break;

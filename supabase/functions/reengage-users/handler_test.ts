@@ -22,7 +22,7 @@ Deno.test('alur reengagement: claim, kirim, 403, simpan hasil; 429 menghentikan 
     let response: unknown;
     if (url.includes('/bot_settings')) response = [];
     else if (url.endsWith('/claim_reengagement_drip')) {
-      assertEquals(payload,{ p_limit: 50 }); response = mode==='success' ? users.slice(0,2) : users;
+      assertEquals(payload,{ p_limit: null }); response = mode==='success' ? users.slice(0,2) : users;
     } else if (url.endsWith('/finish_reengagement_batch')) { batches.push(payload.p_results); response = null; }
     else if (url.endsWith('/sendPhoto')) {
       sends.push(payload.chat_id);

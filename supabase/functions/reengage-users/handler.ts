@@ -1,6 +1,5 @@
 import { getServiceClient } from "../_shared/service-client.ts";
 import {
-  REENGAGEMENT_BATCH,
   pickBalancedReengagementTemplate,
   reengagementWindow,
   runReengagementDrip,
@@ -92,7 +91,7 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
     );
 
     // One bounded atomic claim; no chaining or parallel blast.
-    const { data, error } = await supabase.rpc("claim_reengagement_drip", { p_limit: REENGAGEMENT_BATCH });
+    const { data, error } = await supabase.rpc("claim_reengagement_drip", { p_limit: null });
     if (error) throw error;
     const users: any[] = data ?? [];
 

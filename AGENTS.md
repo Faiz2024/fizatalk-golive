@@ -14,7 +14,7 @@
 - Keep database concurrency and total queue/request deadlines in the shared service client; count only HTTP 502/503/504 toward its circuit breaker, so local timeouts cannot disable all bot traffic.
 - Keep channel AI generation and scheduled work in the Supabase `channel-agent` function; Telegram handlers only queue work and require explicit admin approval before channel posting, so AI latency and credentials stay outside the P2P chat path.
 
-- Keep re-engagement pacing in the shared Railway/Edge handler, with bounded DB cursor claims, leases, and timestamp-guarded completion; this prevents blasts, cold-user starvation, and stale block-status writes.
+- Keep re-engagement daily quotas and fresh-inactive priority in the atomic claim RPC using cached WIB aggregates, bounded cursor scans and leases; the shared sender respects the same batch cap and timestamp-guarded completion to avoid blasts and stale writes.
 - Keep weekly re-engagement AI generation in `reengagement-agent` with database leases and daily per-template delivery aggregates; this bounds AI work and avoids per-message analytics rows.
 - Process private bot membership in a service-role-only atomic RPC without changing moderation fields; unblocking the bot must never lift sanctions.
 - Set idle-transaction safeguards on application connection roles rather than the managed database; new pooled connections inherit the safety limit.
