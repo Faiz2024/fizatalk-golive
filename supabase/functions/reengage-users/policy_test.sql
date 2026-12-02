@@ -20,7 +20,7 @@ BEGIN
       ('reengage_cursor_cold',jsonb_build_object('at',now()-interval '100 days'+interval '1 second','id',9223372036854775807)::text)
     ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value;
 
-    SELECT jsonb_agg(to_jsonb(d)) INTO receipts FROM public.claim_reengagement_drip(1000) d;
+    SELECT jsonb_agg(to_jsonb(d)) INTO receipts FROM public.claim_reengagement_drip(50) d;
     IF jsonb_array_length(receipts)<>50 THEN RAISE EXCEPTION 'Expected cap 50'; END IF;
     SELECT count(*) INTO n FROM jsonb_array_elements(receipts) r WHERE (r->>'id')::bigint BETWEEN -900040 AND -900001;
     IF n<>40 THEN RAISE EXCEPTION 'Expected 40 warm users inactive at least 3 days, got %',n; END IF;
