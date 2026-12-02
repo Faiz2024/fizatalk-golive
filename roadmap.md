@@ -3,7 +3,9 @@
 ## Pacing dinamis dan prioritas tiga hari (2 Des 2026)
 - [x] Selaraskan agregat eligible menjadi hangat 3–21 hari dan dingin >21 hari, dengan kuota siklus 7/14 hari.
 - [x] Dahulukan pengguna genap tiga hari pasif tanpa menunggu kursor; pertahankan blokir, sanksi, dan jeda pengiriman.
-- [ ] Jalankan uji prioritas, kuota, pengaman hasil dan handler; deploy fungsi penjadwal serta verifikasi respons aktif.
+- [x] Uji prioritas tepat tiga hari, pengguna kembali, kuota, cooldown, lease dan hasil terlambat melalui dua uji database yang seluruhnya dibatalkan; 18 tes handler/kebijakan lulus.
+- [x] Deploy reengage-users dan verifikasi respons HTTP 200 saat jam senyap; target dari agregat saat ini 3.619 pesan/hari, dengan batas aman per putaran.
+- [ ] Verifikasi pengiriman Telegram nyata pada jadwal 11.00–22.00 WIB — menunggu jam pengiriman dan penerimaan pesan; tidak mengirim pesan di luar jadwal untuk pengujian.
 
 ## Agen optimasi re-engagement mingguan (30 Nov 2026)
 - [x] Catat jumlah kirim aktual per template dan evaluasi CTR tujuh hari di database.
