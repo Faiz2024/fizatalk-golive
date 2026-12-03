@@ -47,9 +47,9 @@ Deno.test('alur reengagement: claim, kirim, 403, simpan hasil; 429 menghentikan 
     mode='rate_limit'; now+=600_000;
     const limited = await handleReengageUsers(request());
     assertEquals(limited.status,200);
-    assertEquals((await limited.json()).errors,3);
+    assertEquals((await limited.json()).errors,1);
     assertEquals(sends,[1,2,1]);
-    assertEquals(batches[1].map(r=>r.status),['error','error','error']);
+    assertEquals(batches[1].map(r=>r.status),['error','unattempted','unattempted']);
     const before=calls.length;
     const paused=await handleReengageUsers(request());
     assertEquals((await paused.json()).skipped,'busy_or_quiet_hours');

@@ -30,6 +30,7 @@ interface TelegramSendPhotoResponse {
 }
 
 export async function handleReengageUsers(req: Request): Promise<Response> {
+  const deadline = Date.now() + 75_000;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -104,6 +105,12 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
       id: user.id, status, message_id: messageId, prev: user.prev_sent_at,
       claimed_at: user.claimed_at, last_active: user.last_active, template_key: templateKey,
     });
+    const flushResults = async () => {
+      if (results.length === 0) return;
+      const { error: finErr } = await supabase.rpc("finish_reengagement_batch", { p_results: [...results] });
+      if (finErr) throw finErr;
+      results.length = 0;
+    };
 
     const processUser = async (user: any): Promise<boolean> => {
       const template = pickBalancedReengagementTemplate(
@@ -174,22 +181,23 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
       return true;
     };
 
-    const processed = await runReengagementDrip(users, processUser);
+    const processed = await runReengagementDrip(users, async (user) => {
+      const keepGoing = await processUser(user);
+      // Persist progress in small chunks so a terminated invocation cannot lose a full batch.
+      if (results.length >= 10) await flushResults();
+      return keepGoing;
+    }, undefined, Date.now, deadline);
     for (const user of users.slice(processed)) {
-      errorCount++;
-      results.push(resultFor(user, "error", null));
+      results.push(resultFor(user, "unattempted", null));
     }
 
     // 4. Simpan hasil + statistik harian WIB dalam 1 RPC
-    if (results.length > 0) {
-      const { error: finErr } = await supabase.rpc("finish_reengagement_batch", { p_results: results });
-      if (finErr) throw finErr;
-    }
+    await flushResults();
 
     console.log(`[Reengage] Batch completed. Sent: ${successCount}, Blocked: ${blockedCount}, Error: ${errorCount}`);
 
     return new Response(JSON.stringify({
-      success: true, processed: users.length, sent: successCount, blocked: blockedCount, errors: errorCount,
+      success: true, processed, sent: successCount, blocked: blockedCount, errors: errorCount, deferred: users.length - processed,
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

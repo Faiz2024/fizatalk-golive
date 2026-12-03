@@ -31,10 +31,10 @@ Deno.test('jadwal berakhir tepat 22 WIB', () => {
   assertEquals(reengagementWindow(Date.parse('2026-11-28T21:59:59+07:00')), true);
   assertEquals(reengagementWindow(Date.parse('2026-11-28T22:00:00+07:00')), false);
 });
-Deno.test('maksimal 80 penerima per putaran dinamis', async () => {
+Deno.test('maksimal 40 penerima per putaran dinamis', async () => {
   let count = 0;
   const processed = await runReengagementDrip(Array.from({ length: 100 }), async () => { count++; return true; }, async () => {}, () => noon);
-  assertEquals(count, 80); assertEquals(processed, 80);
+  assertEquals(count, 40); assertEquals(processed, 40);
 });
 Deno.test('pengiriman tunggal berjeda 1,5 detik', async () => {
   const waits: number[] = []; const sent: number[] = [];
@@ -46,9 +46,9 @@ Deno.test('rate limit menghentikan sisa batch tanpa burst ulang', async () => {
   const processed = await runReengagementDrip([1,2,3], async id => { sent.push(id); return false; }, async () => {}, () => noon);
   assertEquals(processed, 1); assertEquals(sent, [1]);
 });
-Deno.test('batas waktu 130 detik menghentikan batch', async () => {
+Deno.test('anggaran 75 detik dengan cadangan 15 detik menghentikan batch', async () => {
   let time = noon; let sent = 0;
-  await runReengagementDrip([1,2], async () => { sent++; time += 130_000; return true; }, async () => {}, () => time);
+  await runReengagementDrip([1,2], async () => { sent++; time += 60_000; return true; }, async () => {}, () => time);
   assertEquals(sent, 1);
 });
 Deno.test('membership memakai satu RPC dan hanya memberi tahu partner yang dilepas', async () => {

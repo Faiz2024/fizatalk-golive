@@ -1582,6 +1582,18 @@ export type Database = {
           prev_sent_at: string
         }[]
       }
+      claim_reengagement_candidates: {
+        Args: { p_limit?: number }
+        Returns: {
+          claimed_at: string
+          first_name: string
+          id: number
+          last_active: string
+          last_reengagement_message_id: number
+          last_reengagement_template: string
+          prev_sent_at: string
+        }[]
+      }
       claim_reengagement_drip: {
         Args: { p_limit?: number }
         Returns: {

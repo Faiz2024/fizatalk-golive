@@ -15,7 +15,7 @@
 - Keep channel AI generation and scheduled work in the Supabase `channel-agent` function; Telegram handlers only queue work and require explicit admin approval before channel posting, so AI latency and credentials stay outside the P2P chat path.
 
 - Keep re-engagement daily quotas and fresh-inactive priority in the atomic claim RPC using cached WIB aggregates, bounded cursor scans and leases; the shared sender respects the same batch cap and timestamp-guarded completion to avoid blasts and stale writes.
-- Activate prepared re-engagement safety budgets only together with matching RPC limits and delivery cadence; lowering sender limits alone strands claims and reduces daily coverage.
+- Keep re-engagement caps synchronized with the two-minute WIB schedule, freeze daily rotation targets, and persist recoverable claims plus ten-result checkpoints; this prevents end-of-day bursts, stranded claims and duplicate completion counts.
 - Keep weekly re-engagement AI generation in `reengagement-agent` with database leases and daily per-template delivery aggregates; this bounds AI work and avoids per-message analytics rows.
 - Process private bot membership in a service-role-only atomic RPC without changing moderation fields; unblocking the bot must never lift sanctions.
 - Set idle-transaction safeguards on application connection roles rather than the managed database; new pooled connections inherit the safety limit.
