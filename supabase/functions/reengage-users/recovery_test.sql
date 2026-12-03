@@ -21,11 +21,11 @@ BEGIN
     IF n<>COALESCE(before_sent,0)+1 THEN RAISE EXCEPTION 'Repeated checkpoint counted twice'; END IF;
     IF (SELECT jsonb_array_length(value::jsonb) FROM public.bot_settings WHERE key='reengage_active_claims')<>1 THEN RAISE EXCEPTION 'Checkpoint must retain unfinished claim'; END IF;
     UPDATE public.bot_settings SET value=(now()-interval '1 second')::text WHERE key='reengage_drip_lease';
-    -- Zero remaining daily quota at this early quiet-hour call; recovery still runs before quiet-hour exit for explicit service calls.
+    -- An expired unfinished claim must be immediately selectable again.
     SELECT count(*) INTO n FROM public.claim_reengagement_drip(1);
     IF (SELECT last_reengagement_message_id FROM public.telegram_users WHERE id=-905001)<>9876 THEN RAISE EXCEPTION 'Confirmed delivery lost during recovery'; END IF;
-    SELECT jsonb_agg(to_jsonb(d)) INTO receipts FROM public.telegram_users d WHERE id=-905002;
-    IF (SELECT last_reengagement_sent_at FROM public.telegram_users WHERE id=-905002) IS NOT NULL AND n=0 THEN RAISE EXCEPTION 'Expired claim not restored'; END IF;
+    IF n<>1 THEN RAISE EXCEPTION 'Expired claim not selectable again'; END IF;
+    IF NOT EXISTS(SELECT 1 FROM public.bot_settings,jsonb_array_elements(value::jsonb) x WHERE key='reengage_active_claims' AND (x->>'id')::bigint=-905002) THEN RAISE EXCEPTION 'Wrong claim recovered'; END IF;
     -- Release the latest claim as a transient failure; eligible again, not delayed one day.
     SELECT value::jsonb INTO receipts FROM public.bot_settings WHERE key='reengage_active_claims';
     PERFORM public.finish_reengagement_batch((SELECT jsonb_agg(x || jsonb_build_object('status','error')) FROM jsonb_array_elements(receipts) x));

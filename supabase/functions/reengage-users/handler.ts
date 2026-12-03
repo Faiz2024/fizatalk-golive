@@ -100,7 +100,7 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
 
     let successCount = 0, blockedCount = 0, errorCount = 0;
     const templateCounts = new Map<string, number>();
-    const results: { id: number; status: string; message_id: number | null; prev: string | null; claimed_at: string; last_active: string; template_key: string | null }[] = [];
+    const results: { id: number; status: string; message_id: number | null; prev: string | null; claimed_at: string; last_active: string; template_key: string | null; retry_after?: number }[] = [];
     const resultFor = (user: any, status: string, messageId: number | null, templateKey: string | null = null) => ({
       id: user.id, status, message_id: messageId, prev: user.prev_sent_at,
       claimed_at: user.claimed_at, last_active: user.last_active, template_key: templateKey,
@@ -165,7 +165,7 @@ export async function handleReengageUsers(req: Request): Promise<Response> {
             errorCount++;
             // 400 = error permanen (data/format) → lewati 30 hari; lainnya dicoba lagi
             const st = sendResult.error_code === 400 ? "permanent" : "error";
-            results.push(resultFor(user, st, null));
+            results.push({ ...resultFor(user, st, null), retry_after: sendResult.parameters?.retry_after });
             if (sendResult.error_code === 429 || (sendResult.error_code ?? 0) >= 500) {
               cooldownUntil = Date.now() + Math.max(60, sendResult.parameters?.retry_after ?? 60) * 1000;
               return false;
