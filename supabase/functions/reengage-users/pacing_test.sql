@@ -19,6 +19,7 @@ BEGIN
     FROM generate_series(1,80) g;
 
     INSERT INTO public.bot_settings(key, value) VALUES
+      ('reengage_daily_plan','{}'),
       ('reengage_drip_lease', (now()-interval '1 second')::text),
       ('reengage_cursor_warm', jsonb_build_object('at', now()-interval '14 days','id',9223372036854775807)::text),
       ('reengage_cursor_cold', 'null')
@@ -30,28 +31,29 @@ BEGIN
       sent_count=0, sent_7d=0, sent_30d=0;
 
     SELECT COALESCE(jsonb_agg(to_jsonb(d)), '[]'::jsonb) INTO receipts
-    FROM public.claim_reengagement_drip(NULL) d;
+    FROM public.claim_reengagement_candidates(NULL) d;
     v_minutes := extract(hour FROM now() AT TIME ZONE 'Asia/Jakarta')::int*60
       + extract(minute FROM now() AT TIME ZONE 'Asia/Jakarta')::int;
     v_slots := CASE WHEN v_minutes >= 660 AND v_minutes < 1320
-      THEN greatest(1,ceil((1320-v_minutes)/10.0)::int) ELSE 66 END;
-    v_cap := least(40,ceil(1000.0/v_slots)::int);
+      THEN greatest(1,greatest(0,ceil((1140-greatest(660,v_minutes))/2.0)::int)*40
+        + greatest(0,ceil((1320-greatest(1140,v_minutes))/2.0)::int)*20) ELSE 11400 END;
+    v_cap := least(40,ceil(1000.0*(CASE WHEN v_minutes>=1140 AND v_minutes<1320 THEN 20 ELSE 40 END)/v_slots)::int);
     SELECT count(*) INTO n FROM jsonb_array_elements(receipts) r
     WHERE (r->>'last_active')::timestamptz >= now()-interval '21 days';
     IF n <> v_cap THEN RAISE EXCEPTION 'Dynamic warm quota expected %, got %', v_cap,n; END IF;
-    IF jsonb_array_length(receipts) > 80 THEN RAISE EXCEPTION 'Batch exceeds 80'; END IF;
+    IF jsonb_array_length(receipts) > 40 THEN RAISE EXCEPTION 'Batch exceeds 40'; END IF;
     SELECT count(*) INTO n FROM jsonb_array_elements(receipts) r WHERE (r->>'id')::bigint IN (-903001,-903002);
     IF n <> 2 THEN RAISE EXCEPTION 'Exactly 3-day inactive and returning users must bypass 14-day cursor'; END IF;
     IF EXISTS(SELECT 1 FROM jsonb_array_elements(receipts) r WHERE (r->>'id')::bigint IN (-903003,-903004)) THEN
       RAISE EXCEPTION 'Recent or cooldown user selected';
     END IF;
-    SELECT count(*) INTO n FROM public.claim_reengagement_drip(NULL);
+    SELECT count(*) INTO n FROM public.claim_reengagement_candidates(NULL);
     IF n <> 0 THEN RAISE EXCEPTION 'Lease must prevent overlapping claims'; END IF;
 
     UPDATE public.bot_settings SET value=(now()-interval '1 second')::text WHERE key='reengage_drip_lease';
     UPDATE public.reengagement_daily_stats SET sent_7d=1000,sent_30d=1000,sent_count=2000
     WHERE date=(now() AT TIME ZONE 'Asia/Jakarta')::date;
-    SELECT count(*) INTO n FROM public.claim_reengagement_drip(NULL);
+    SELECT count(*) INTO n FROM public.claim_reengagement_candidates(NULL);
     IF n <> 0 THEN RAISE EXCEPTION 'Fulfilled daily quotas must not send more'; END IF;
 
     RAISE EXCEPTION USING ERRCODE='Z0001', MESSAGE='tests_passed_rollback';

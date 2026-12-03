@@ -15,21 +15,22 @@ BEGIN
       (-902003,now()-interval '3 days','idle','2099-12-31T00:00:00+07'),
       (-902004,now()-interval '100 days','idle',now()-interval '13 days');
     INSERT INTO public.bot_settings(key,value) VALUES
+      ('reengage_active_claims','[]'),
       ('reengage_drip_lease',(now()-interval '1 second')::text),
       ('reengage_cursor_warm',jsonb_build_object('at',now()-interval '3 days'+interval '1 second','id',9223372036854775807)::text),
       ('reengage_cursor_cold',jsonb_build_object('at',now()-interval '100 days'+interval '1 second','id',9223372036854775807)::text)
     ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value;
 
-    SELECT jsonb_agg(to_jsonb(d)) INTO receipts FROM public.claim_reengagement_drip(50) d;
-    IF jsonb_array_length(receipts)<>50 THEN RAISE EXCEPTION 'Expected cap 50'; END IF;
+    SELECT jsonb_agg(to_jsonb(d)) INTO receipts FROM public.claim_reengagement_drip(40) d;
+    IF jsonb_array_length(receipts)<>40 THEN RAISE EXCEPTION 'Expected cap 40'; END IF;
     SELECT count(*) INTO n FROM jsonb_array_elements(receipts) r WHERE (r->>'id')::bigint BETWEEN -900040 AND -900001;
-    IF n<>40 THEN RAISE EXCEPTION 'Expected 40 warm users inactive at least 3 days, got %',n; END IF;
+    IF n<>32 THEN RAISE EXCEPTION 'Expected 32 warm users inactive at least 3 days, got %',n; END IF;
     SELECT count(*) INTO n FROM jsonb_array_elements(receipts) r WHERE (r->>'id')::bigint BETWEEN -901010 AND -901001;
-    IF n<>10 THEN RAISE EXCEPTION 'Expected 10 users inactive 100 days'; END IF;
+    IF n<>8 THEN RAISE EXCEPTION 'Expected 8 users inactive 100 days'; END IF;
     IF EXISTS(SELECT 1 FROM jsonb_array_elements(receipts) r WHERE (r->>'id')::bigint IN (-902001,-902002,-902003,-902004)) THEN
       RAISE EXCEPTION 'Recent, blocked, or cooldown user was targeted';
     END IF;
-    SELECT count(*) INTO n FROM public.claim_reengagement_drip(50);
+    SELECT count(*) INTO n FROM public.claim_reengagement_drip(40);
     IF n<>0 THEN RAISE EXCEPTION 'Lease must prevent overlapping claims'; END IF;
 
     SELECT last_reengagement_sent_at INTO claim_time FROM public.telegram_users WHERE id=-900001;

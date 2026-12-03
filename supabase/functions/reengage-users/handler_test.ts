@@ -2,6 +2,46 @@ import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { handleReengageUsers } from './handler.ts';
 import { clearServiceClientsForTests } from '../_shared/service-client.ts';
 
+Deno.test('checkpoint setiap 10 hasil dan foto memakai file_id tersimpan', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalNow = Date.now;
+  const names = ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','TELEGRAM_BOT_TOKEN'];
+  const originalEnv = names.map(name => Deno.env.get(name));
+  Date.now = () => Date.parse('2026-12-04T12:00:00+07:00');
+  Deno.env.set('SUPABASE_URL','https://reengagement.example.invalid');
+  Deno.env.set('SUPABASE_SERVICE_ROLE_KEY','test-only-not-a-real-key');
+  Deno.env.set('TELEGRAM_BOT_TOKEN','test-only-not-a-real-token');
+  const users = Array.from({length:12}, (_,i) => ({id:1000+i,first_name:'Test',prev_sent_at:null,
+    claimed_at:'2026-12-04T05:00:00+00:00',last_active:'2026-11-30T05:00:00+00:00'}));
+  const batchSizes: number[]=[]; let sends=0;
+  globalThis.fetch = (async (input,init) => {
+    const url=String(input); const payload=init?.body ? JSON.parse(String(init.body)) : null;
+    let response: unknown;
+    if(url.includes('/bot_settings')) response=['cute_pleading_cat','mysterious_gift_box','grumpy_cute_cat','social_match_hearts']
+      .map(key=>({key:`reengage_file_id_${key}`,value:`cached-${key}`}));
+    else if(url.endsWith('/claim_reengagement_drip')) response=users;
+    else if(url.endsWith('/sendPhoto')) {
+      assertEquals(payload.photo.startsWith('cached-'),true);
+      sends++; response={ok:true,result:{message_id:sends}};
+    } else if(url.endsWith('/finish_reengagement_batch')) {
+      batchSizes.push(payload.p_results.length);
+      if(batchSizes.length===1) assertEquals(sends,10);
+      response=null;
+    } else throw new Error('Unexpected request');
+    return new Response(JSON.stringify(response),{headers:{'Content-Type':'application/json'}});
+  }) as typeof fetch;
+  try {
+    clearServiceClientsForTests();
+    const response=await handleReengageUsers(new Request('https://bot.example.invalid/reengage-users',{
+      method:'POST',headers:{Authorization:'Bearer test-only-not-a-real-key'},body:'{}'}));
+    assertEquals(response.status,200); assertEquals((await response.json()).sent,12);
+    assertEquals(batchSizes,[10,2]);
+  } finally {
+    globalThis.fetch=originalFetch;Date.now=originalNow;clearServiceClientsForTests();
+    names.forEach((name,i)=>{ const value=originalEnv[i]; if(value===undefined) Deno.env.delete(name); else Deno.env.set(name,value); });
+  }
+});
+
 Deno.test('alur reengagement: claim, kirim, 403, simpan hasil; 429 menghentikan sisa tanpa chaining', async () => {
   const originalFetch = globalThis.fetch;
   const originalNow = Date.now;
