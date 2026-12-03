@@ -28,8 +28,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM public.bot_settings,jsonb_array_elements(value::jsonb) x WHERE key='reengage_active_claims' AND (x->>'id')::bigint=-905002) THEN RAISE EXCEPTION 'Wrong claim recovered'; END IF;
     -- Release the latest claim as a transient failure; eligible again, not delayed one day.
     SELECT value::jsonb INTO receipts FROM public.bot_settings WHERE key='reengage_active_claims';
-    PERFORM public.finish_reengagement_batch((SELECT jsonb_agg(x || jsonb_build_object('status','error')) FROM jsonb_array_elements(receipts) x));
+    PERFORM public.finish_reengagement_batch((SELECT jsonb_agg(x || jsonb_build_object('status','error','retry_after',600)) FROM jsonb_array_elements(receipts) x));
     IF (SELECT last_reengagement_sent_at FROM public.telegram_users WHERE id=-905002) IS NOT NULL THEN RAISE EXCEPTION 'Transient failure delayed eligible user'; END IF;
+    IF (SELECT value::timestamptz FROM public.bot_settings WHERE key='reengage_retry_after') IS DISTINCT FROM now()+interval '10 minutes' THEN RAISE EXCEPTION 'Telegram retry_after not respected'; END IF;
     RAISE EXCEPTION USING ERRCODE='Z0001',MESSAGE='tests_passed_rollback';
   EXCEPTION WHEN SQLSTATE 'Z0001' THEN RAISE NOTICE 'Recovery, checkpoint idempotence and same-day retry passed; all writes rolled back'; END;
 END $test$;

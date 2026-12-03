@@ -90,6 +90,7 @@ Deno.test('alur reengagement: claim, kirim, 403, simpan hasil; 429 menghentikan 
     assertEquals((await limited.json()).errors,1);
     assertEquals(sends,[1,2,1]);
     assertEquals(batches[1].map(r=>r.status),['error','unattempted','unattempted']);
+    assertEquals(batches[1][0].retry_after,120);
     const before=calls.length;
     const paused=await handleReengageUsers(request());
     assertEquals((await paused.json()).skipped,'busy_or_quiet_hours');
