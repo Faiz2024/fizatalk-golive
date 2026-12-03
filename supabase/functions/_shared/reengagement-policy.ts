@@ -2,6 +2,13 @@ export const REENGAGEMENT_BATCH = 80;
 export const REENGAGEMENT_PACING_MS = 1500;
 export const REENGAGEMENT_BLOCKED_AT = '2099-12-31T00:00:00+07:00';
 
+/** Prepared safety budget; activate with the matching RPC and schedule, never alone. */
+export function safeReengagementBudget(now = Date.now()): { batch: number; runtimeMs: number } {
+  const hour = new Date(now + 7 * 3600_000).getUTCHours();
+  if (hour < 11 || hour >= 22) return { batch: 0, runtimeMs: 75_000 };
+  return { batch: hour >= 19 ? 20 : 40, runtimeMs: 75_000 };
+}
+
 export function reengagementWindow(now = Date.now()): boolean {
   const hour = new Date(now + 7 * 3600_000).getUTCHours();
   return hour >= 11 && hour < 22;

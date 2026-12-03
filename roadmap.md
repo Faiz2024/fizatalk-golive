@@ -1,5 +1,12 @@
 # Roadmap
 
+## Batas aman dan cakupan re-engagement (3 Des 2026)
+- [x] Periksa kapasitas: agregat hari ini 46.637 eligible; target rotasi 3.929 (1.193 hangat + 2.736 dingin), berbeda dari seluruh eligible.
+- [x] Siapkan kebijakan aman 40 penerima siang/20 pada 19–22 WIB dan anggaran 75 detik, tanpa mengaktifkannya sendiri.
+- [x] Pengguna memilih jatah harian rotasi; jeda 7/14 hari dipertahankan.
+- [ ] Selaraskan RPC, jadwal dua menit (330 putaran/hari), retry dan batas pengirim lalu deploy; jadwal lama 10 menit hanya menyediakan 2.280 pesan/hari dengan batas 40/20.
+- [ ] Verifikasi penerimaan Telegram nyata dan penyelesaian target harian — menunggu aktivasi dan waktu pengiriman.
+
 ## Pacing dinamis dan prioritas tiga hari (2 Des 2026)
 - [x] Selaraskan agregat eligible menjadi hangat 3–21 hari dan dingin >21 hari, dengan kuota siklus 7/14 hari.
 - [x] Dahulukan pengguna genap tiga hari pasif tanpa menunggu kursor; pertahankan blokir, sanksi, dan jeda pengiriman.
