@@ -1,10 +1,10 @@
 # Roadmap
 
 ## Onboarding ringan (5 Des 2026)
-- [ ] Tampilkan persetujuan TOS ringkas, usia 18+, dan tombol Cari Partner di awal.
-- [ ] Tunda pengisian gender/lokasi hingga 24 jam setelah pendaftaran; samakan /start, pencarian, dan tombol lama tanpa menghentikan chat.
-- [ ] Uji batas 24 jam, pencarian tanpa profil, lokasi, dan perlindungan sanksi; terapkan perubahan Supabase.
-- [ ] Verifikasi penerapan handler Railway — memerlukan redeploy dari kode terbaru.
+- [x] Tampilkan persetujuan TOS ringkas, usia 18+, dan tombol Cari Partner di awal.
+- [x] Tunda pengisian gender/lokasi hingga 24 jam setelah pendaftaran; samakan /start, pencarian, dan tombol lama tanpa menghentikan chat.
+- [x] 14 tes Deno perilaku lulus dengan runtime --no-check Railway; tes SQL batas 24 jam, pencarian tanpa profil, lokasi dan sanksi lulus, 0 pengguna uji tersisa; migrasi serta telegram-webhook Supabase diterapkan.
+- [ ] Verifikasi penerapan handler Railway dan alur Telegram nyata — memerlukan redeploy Railway dari kode terbaru; tidak ada akses penerapan Railway dalam alat saat ini.
 
 ## Batas aman dan cakupan re-engagement (3 Des 2026)
 - [x] Periksa kapasitas: agregat hari ini 46.637 eligible; target rotasi terverifikasi 3.928 (1.193 hangat + 2.735 dingin), berbeda dari seluruh eligible.
