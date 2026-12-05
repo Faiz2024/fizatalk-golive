@@ -1,5 +1,11 @@
 # Roadmap
 
+## Onboarding ringan (5 Des 2026)
+- [ ] Tampilkan persetujuan TOS ringkas, usia 18+, dan tombol Cari Partner di awal.
+- [ ] Tunda pengisian gender/lokasi hingga 24 jam setelah pendaftaran; samakan /start, pencarian, dan tombol lama tanpa menghentikan chat.
+- [ ] Uji batas 24 jam, pencarian tanpa profil, lokasi, dan perlindungan sanksi; terapkan perubahan Supabase.
+- [ ] Verifikasi penerapan handler Railway — memerlukan redeploy dari kode terbaru.
+
 ## Batas aman dan cakupan re-engagement (3 Des 2026)
 - [x] Periksa kapasitas: agregat hari ini 46.637 eligible; target rotasi terverifikasi 3.928 (1.193 hangat + 2.735 dingin), berbeda dari seluruh eligible.
 - [x] Aktifkan kebijakan aman 40 penerima siang/20 pada 19–22 WIB dan anggaran 75 detik, selaras dengan RPC dan jadwal.
