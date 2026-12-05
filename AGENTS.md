@@ -19,3 +19,5 @@
 - Keep weekly re-engagement AI generation in `reengagement-agent` with database leases and daily per-template delivery aggregates; this bounds AI work and avoids per-message analytics rows.
 - Process private bot membership in a service-role-only atomic RPC without changing moderation fields; unblocking the bot must never lift sanctions.
 - Set idle-transaction safeguards on application connection roles rather than the managed database; new pooled connections inherit the safety limit.
+
+- Keep the deferred-profile age gate in the search and profile-update RPCs, mirrored by the shared onboarding policy; use elapsed hours and preserve unknown gender/location rather than inventing matching attributes.

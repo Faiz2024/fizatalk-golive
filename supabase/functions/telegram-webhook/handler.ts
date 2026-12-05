@@ -1,3 +1,4 @@
+import { canChooseProfile, ONBOARDING_WELCOME, ONBOARDING_SEARCH_KEYBOARD } from '../_shared/onboarding-policy.ts';
 import { getServiceClient } from '../_shared/service-client.ts';
 import { isButtonOnCooldown } from '../_shared/button-debounce.ts';
 import { getPremiumFilterProfile, invalidatePremiumFilterProfile } from '../_shared/profile-cache.ts';
@@ -3532,6 +3533,11 @@ async function comprehensiveSearchAction(
     return { success: true, handled: true, result };
   }
 
+  if (result.action === 'needs_gender' || result.action === 'needs_location') {
+    await sendOnboardingProfilePrompt(botToken, userId, result.action);
+    return { success: true, handled: true, result };
+  }
+
   // Notifikasi Ketentuan Penggunaan sekali seumur hidup (user lama). RPC sudah menandai agar tidak berulang.
   if (result.show_tos_notice) {
     await sendTelegramMessage(botToken, userId, TOS_UPDATE_NOTICE, TOS_KEYBOARD);
@@ -4096,6 +4102,20 @@ const LOCATION_LIST = [
   'Sulawesi Utara', 'Gorontalo', 'Sulawesi Tengah', 'Sulawesi Barat', 'Sulawesi Selatan', 'Sulawesi Tenggara',
   'Maluku', 'Maluku Utara', 'Papua', 'Papua Barat', 'Papua Selatan', 'Papua Tengah', 'Lainnya'
 ];
+
+async function sendOnboardingProfilePrompt(botToken: string, userId: number, step: string): Promise<void> {
+  if (step === 'needs_gender') {
+    await sendTelegramMessage(botToken, userId, '👤 <b>Pilih jenis kelamin kamu:</b>', {
+      inline_keyboard: [[{ text: '👦 Cowok', callback_data: 'gender_cowok' }, { text: '👧 Cewek', callback_data: 'gender_cewek' }]]
+    });
+    return;
+  }
+  const rows = [];
+  for (let i = 0; i < LOCATION_LIST.length; i += 3) {
+    rows.push(LOCATION_LIST.slice(i, i + 3).map(loc => ({ text: loc, callback_data: `init_loc_${loc}` })));
+  }
+  await sendTelegramMessage(botToken, userId, '📍 <b>Pilih lokasimu:</b>', { inline_keyboard: rows });
+}
 
 // Helper: Show premium offer for target gender (non-premium users)
 async function showTargetGenderPremiumOffer(supabase: any, botToken: string, userId: number) {
@@ -5628,74 +5648,42 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         return new Response('OK', { status: 200 });
       }
 
-      // --- LOGIKA PEMILIHAN GENDER (DARI /START - PERTAMA KALI) - SATU RPC ---
-      if (callbackData === 'gender_cowok' || callbackData === 'gender_cewek') {
-        const selectedGender = callbackData === 'gender_cowok' ? 'cowok' : 'cewek';
-
-        // Hapus pesan pilihan gender
-        if (message) {
-          await deleteTelegramMessage(botToken, message.chat.id, message.message_id);
+      // Profile choices share the same server-side 24-hour gate, including old buttons.
+      const initialGender = callbackData === 'gender_cowok' || callbackData === 'gender_cewek';
+      const changedGender = callbackData === 'set_gender_cowok' || callbackData === 'set_gender_cewek';
+      const initialLocation = callbackData.startsWith('init_loc_');
+      const changedLocation = callbackData.startsWith('set_loc_');
+      if (initialGender || changedGender || initialLocation || changedLocation) {
+        answerCallbackQuery(botToken, query.id).catch(() => {});
+        const isGender = initialGender || changedGender;
+        const value = isGender ? (callbackData.endsWith('_cowok') ? 'cowok' : 'cewek')
+          : callbackData.replace(initialLocation ? 'init_loc_' : 'set_loc_', '');
+        if (!isGender && !LOCATION_LIST.includes(value)) {
+          await sendTelegramMessage(botToken, userId, '⚠️ Pilihan lokasi tidak valid. Gunakan /lokasi.');
+          return new Response('OK');
         }
-
-        // SATU RPC: Update gender dan cek apakah perlu set lokasi
-        const { data: genderResult } = await supabase.rpc('update_user_gender', {
-          p_user_id: userId,
-          p_gender: selectedGender
-        });
-
-        await answerCallbackQuery(botToken, query.id, `✅ Gender diset: ${selectedGender === 'cowok' ? 'Cowok 👦' : 'Cewek 👧'}`);
-
-        // Cek dari RPC apakah perlu set lokasi
-        if (genderResult?.needs_location) {
-          // Buat keyboard lokasi (3 kolom per baris)
-          const locationButtons = [];
-          for (let i = 0; i < LOCATION_LIST.length; i += 3) {
-            const row = [];
-            for (let j = 0; j < 3 && i + j < LOCATION_LIST.length; j++) {
-              const loc = LOCATION_LIST[i + j];
-              row.push({ text: loc, callback_data: `init_loc_${loc}` });
-            }
-            locationButtons.push(row);
-          }
-
-          const locationKeyboard = {
-            inline_keyboard: locationButtons
-          };
-
-          await sendTelegramMessage(
-            botToken,
-            userId,
-            `✅ Gender: <b>${selectedGender === 'cowok' ? 'Cowok 👦' : 'Cewek 👧'}</b>\n\n📍 <b>Sekarang pilih lokasimu:</b>`,
-            locationKeyboard
-          );
-          return new Response('OK', { status: 200 });
+        const { data: profileResult, error: profileError } = await supabase.rpc(
+          isGender ? 'update_user_gender' : 'update_user_location',
+          isGender ? { p_user_id: userId, p_gender: value } : { p_user_id: userId, p_location: value }
+        );
+        if (profileError) return databaseFailureResponse(botToken, update);
+        if (!profileResult?.success) {
+          await sendTelegramMessage(botToken, userId,
+            profileResult?.error === 'profile_deferred'
+              ? '👤 Pengisian gender dan lokasi tersedia setelah 24 jam sejak bergabung. Kamu tetap bisa mencari partner.'
+              : '⚠️ Profil belum dapat disimpan. Coba lagi nanti.', ONBOARDING_SEARCH_KEYBOARD);
+          return new Response('OK');
         }
-
-        await autoSearchPartner(supabase, botToken, userId);
-
-        return new Response('OK', { status: 200 });
-      }
-
-      // --- LOGIKA PEMILIHAN LOKASI AWAL (DARI /START - PERTAMA KALI) - SATU RPC ---
-      if (callbackData.startsWith('init_loc_')) {
-        const selectedLocation = callbackData.replace('init_loc_', '');
-
-        // Hapus pesan pilihan lokasi
-        if (message) {
-          await deleteTelegramMessage(botToken, message.chat.id, message.message_id);
+        if (initialGender && profileResult.needs_location) {
+          await sendOnboardingProfilePrompt(botToken, userId, 'needs_location');
+        } else if (initialGender || initialLocation) {
+          await autoSearchPartner(supabase, botToken, userId);
+        } else {
+          await sendTelegramMessage(botToken, userId, isGender
+            ? `✅ Gender berhasil diubah menjadi <b>${value === 'cowok' ? 'Cowok 👦' : 'Cewek 👧'}</b>.`
+            : `✅ Lokasi berhasil diubah menjadi <b>📍 ${escapeHtml(value)}</b>.`);
         }
-
-        // SATU RPC: Update location user
-        await supabase.rpc('update_user_location', {
-          p_user_id: userId,
-          p_location: selectedLocation
-        });
-
-        await answerCallbackQuery(botToken, query.id, `✅ Lokasi diset: ${selectedLocation}`);
-
-        await autoSearchPartner(supabase, botToken, userId);
-
-        return new Response('OK', { status: 200 });
+        return new Response('OK');
       }
 
       // --- LOGIKA SHOW PREMIUM OFFER (DINAMIS DARI TOMBOL BLOKIR / STIKER / PERINGATAN) ---
@@ -6322,59 +6310,6 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         return new Response('OK', { status: 200 });
       }
 
-      // Handler untuk set_loc_* (dari /lokasi command - TANPA auto-search partner) - SATU RPC
-      if (callbackData.startsWith('set_loc_')) {
-        const selectedLocation = callbackData.replace('set_loc_', '');
-
-        // Hapus pesan pilihan lokasi
-        if (message) {
-          await deleteTelegramMessage(botToken, message.chat.id, message.message_id);
-        }
-
-        // SATU RPC: Update location user
-        await supabase.rpc('update_user_location', {
-          p_user_id: userId,
-          p_location: selectedLocation
-        });
-
-        await answerCallbackQuery(botToken, query.id, `✅ Lokasi diset: ${selectedLocation}`);
-
-        // Hanya konfirmasi update, TIDAK mencari partner otomatis
-        await sendTelegramMessage(
-          botToken,
-          userId,
-          `✅ Lokasi berhasil diubah menjadi <b>📍 ${selectedLocation}</b>\n\nGunakan /start untuk mencari partner chat.`
-        );
-
-        return new Response('OK', { status: 200 });
-      }
-
-      // Handler untuk set_gender_* (dari /gender command - TANPA auto-search partner)
-      if (callbackData === 'set_gender_cowok' || callbackData === 'set_gender_cewek') {
-        const selectedGender = callbackData === 'set_gender_cowok' ? 'cowok' : 'cewek';
-
-        // Hapus pesan pilihan gender
-        if (message) {
-          await deleteTelegramMessage(botToken, message.chat.id, message.message_id);
-        }
-
-        // Update gender user
-        await supabase
-          .from('telegram_users')
-          .update({ gender: selectedGender })
-          .eq('id', userId);
-
-        await answerCallbackQuery(botToken, query.id, `✅ Gender diset: ${selectedGender === 'cowok' ? 'Cowok 👦' : 'Cewek 👧'}`);
-
-        // Hanya konfirmasi update, TIDAK mencari partner otomatis
-        await sendTelegramMessage(
-          botToken,
-          userId,
-          `✅ Gender berhasil diubah menjadi <b>${selectedGender === 'cowok' ? 'Cowok 👦' : 'Cewek 👧'}</b>\n\nGunakan /start untuk mencari partner chat.`
-        );
-
-        return new Response('OK', { status: 200 });
-      }
       // ============================================================
       // 1. HANDLER BUKA MENU GIFT (Navigasi)
       // ============================================================
@@ -6652,24 +6587,6 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
 
         if (success && result) {
           // Handle aksi berdasarkan result.action
-
-          // Perlu set gender dulu
-          if (result.action === 'needs_gender') {
-            const genderKeyboard = {
-              inline_keyboard: [
-                [
-                  { text: '👦 Cowok', callback_data: 'gender_cowok' },
-                  { text: '👧 Cewek', callback_data: 'gender_cewek' }
-                ]
-              ]
-            };
-            await sendTelegramMessage(
-              botToken, userId,
-              '👋 <b>Sebelum mulai, silahkan pilih jenis kelamin kamu:</b>',
-              genderKeyboard
-            );
-            return new Response('OK', { status: 200 });
-          }
 
           // Sedang chatting - tampilkan opsi stop/next
           if (result.action === 'already_chatting') {
@@ -7335,6 +7252,13 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       return new Response('OK');
     }
 
+    if ((text === '/gender' || text === '/lokasi') && !canChooseProfile(dbUser?.created_at)) {
+      await sendTelegramMessage(botToken, userId,
+        '👤 Pengisian gender dan lokasi tersedia setelah 24 jam sejak bergabung. Kamu tetap bisa mencari partner.',
+        ONBOARDING_SEARCH_KEYBOARD);
+      return new Response('OK');
+    }
+
     const channelAgentMessageResponse = await handleChannelAgentMessage(message, {
       db: supabase,
       botToken,
@@ -7937,7 +7861,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         // Step 1: Cek apakah user sudah ada di database
         const { data: existingUser } = await supabase
           .from('telegram_users')
-          .select('id, gender, location')
+          .select('id, gender, location, created_at')
           .eq('id', userId)
           .maybeSingle();
 
@@ -7965,68 +7889,16 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
           }
 
 
-          // Tampilkan welcome + pilihan gender
-          const genderKeyboard = {
-            inline_keyboard: [
-              [
-                { text: '👦 Cowok', callback_data: 'gender_cowok' },
-                { text: '👧 Cewek', callback_data: 'gender_cewek' }
-              ]
-            ]
-          };
-
-          await sendTelegramMessage(
-            botToken,
-            userId,
-            '👋 <b>Selamat datang di Fizatalk!</b>\n\n' + TOS_TEXT + '\n\nPilih jenis kelamin kamu:',
-            genderKeyboard
-          );
+          await sendTelegramMessage(botToken, userId, ONBOARDING_WELCOME, ONBOARDING_SEARCH_KEYBOARD);
           return new Response('OK', { status: 200 });
         }
 
-        // Step 2: Cek apakah gender sudah diset
-        if (!existingUser.gender) {
-          const genderKeyboard = {
-            inline_keyboard: [
-              [
-                { text: '👦 Cowok', callback_data: 'gender_cowok' },
-                { text: '👧 Cewek', callback_data: 'gender_cewek' }
-              ]
-            ]
-          };
-
-          await sendTelegramMessage(
-            botToken,
-            userId,
-            '👋 <b>Selamat datang di Fizatalk!</b>\n\n' + TOS_TEXT + '\n\nPilih jenis kelamin kamu:',
-            genderKeyboard
-          );
+        if (!canChooseProfile(existingUser.created_at)) {
+          await sendTelegramMessage(botToken, userId, ONBOARDING_WELCOME, ONBOARDING_SEARCH_KEYBOARD);
           return new Response('OK', { status: 200 });
         }
-
-        // Step 3: Cek apakah lokasi sudah diset
-        if (!existingUser.location) {
-          // Buat keyboard lokasi (3 kolom per baris)
-          const locationButtons = [];
-          for (let i = 0; i < LOCATION_LIST.length; i += 3) {
-            const row = [];
-            for (let j = 0; j < 3 && i + j < LOCATION_LIST.length; j++) {
-              const loc = LOCATION_LIST[i + j];
-              row.push({ text: loc, callback_data: `init_loc_${loc}` });
-            }
-            locationButtons.push(row);
-          }
-
-          const locationKeyboard = {
-            inline_keyboard: locationButtons
-          };
-
-          await sendTelegramMessage(
-            botToken,
-            userId,
-            `✅ Gender: <b>${existingUser.gender === 'cowok' ? 'Cowok 👦' : 'Cewek 👧'}</b>\n\n📍 <b>Sekarang pilih lokasimu:</b>`,
-            locationKeyboard
-          );
+        if (!existingUser.gender || !existingUser.location) {
+          await sendOnboardingProfilePrompt(botToken, userId, !existingUser.gender ? 'needs_gender' : 'needs_location');
           return new Response('OK', { status: 200 });
         }
 

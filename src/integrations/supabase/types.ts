@@ -1543,6 +1543,10 @@ export type Database = {
         Args: { p_params?: Json; p_sql: string }
         Returns: Json
       }
+      can_choose_onboarding_profile: {
+        Args: { p_created_at: string; p_now?: string }
+        Returns: boolean
+      }
       cancel_fine_transaction: { Args: { p_user_id: number }; Returns: Json }
       cancel_premium_transaction: { Args: { p_user_id: number }; Returns: Json }
       cancel_report_draft: { Args: { p_user_id: number }; Returns: undefined }
