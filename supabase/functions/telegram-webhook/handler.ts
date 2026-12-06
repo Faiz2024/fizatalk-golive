@@ -1,4 +1,5 @@
 import { canChooseProfile, ONBOARDING_WELCOME, ONBOARDING_SEARCH_KEYBOARD } from '../_shared/onboarding-policy.ts';
+import { ACQUISITION_PROMPT, ACQUISITION_KEYBOARD, handleAcquisitionCallback } from '../_shared/acquisition-policy.ts';
 import { getServiceClient } from '../_shared/service-client.ts';
 import { isButtonOnCooldown } from '../_shared/button-debounce.ts';
 import { getPremiumFilterProfile, invalidatePremiumFilterProfile } from '../_shared/profile-cache.ts';
@@ -4781,6 +4782,12 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         answerCallbackQuery(botToken, query.id, ackText).catch(() => {});
       }
 
+      if (callbackData.startsWith('acq:')) {
+        return await handleAcquisitionCallback(query, supabase,
+          (method, body) => tgCall(botToken, method, body),
+          () => databaseFailureResponse(botToken, update));
+      }
+
       const channelAgentResponse = await handleChannelAgentCallback(query, {
         db: supabase,
         botToken,
@@ -7856,14 +7863,22 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       else if (text === '/start' || text.startsWith('/start ')) {
         // Payload deep-link undangan: /start ref_<referrer_id>
         const startPayload = text.length > 7 ? text.slice(7).trim() : '';
-        const referrerId = startPayload.startsWith('ref_') ? parseInt(startPayload.slice(4), 10) : NaN;
+        const referrerId = /^ref_\d+$/.test(startPayload) ? Number(startPayload.slice(4)) : NaN;
 
-        // Step 1: Cek apakah user sudah ada di database
-        const { data: existingUser } = await supabase
-          .from('telegram_users')
-          .select('id, gender, location, created_at')
-          .eq('id', userId)
-          .maybeSingle();
+        // Registration, profile read and new-user referral attribution share one atomic RPC.
+        const { data: registration, error: startError } = await supabase.rpc('register_onboarding_start', {
+          p_user_id: userId,
+          p_first_name: message.from.first_name,
+          p_username: message.from.username ?? null,
+          p_referrer_id: Number.isSafeInteger(referrerId) && referrerId !== userId ? referrerId : null,
+        });
+        if (startError || !registration?.success) return databaseFailureResponse(botToken, update);
+        const existingUser = registration.user;
+
+        if (existingUser.acquisition_pending) {
+          await sendTelegramMessage(botToken, userId, ACQUISITION_PROMPT, ACQUISITION_KEYBOARD);
+          return new Response('OK', { status: 200 });
+        }
 
         // Deep-link dari pengumuman channel: langsung buka menu referal (user lama saja)
         if (startPayload === 'referral' && existingUser) {
@@ -7871,27 +7886,6 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
           return new Response('OK', { status: 200 });
         }
 
-
-        // Jika belum ada, insert ke database
-        if (!existingUser) {
-          await supabase.from('telegram_users').insert({
-            id: userId,
-            first_name: message.from.first_name,
-            username: message.from.username,
-            state: 'idle',
-            coins: 0,
-            tos_version_seen: 1 // User baru melihat ketentuan di pesan sambutan /start
-          });
-
-          // Catat undangan (hanya untuk user yang benar-benar baru)
-          if (Number.isFinite(referrerId) && referrerId !== userId) {
-            await supabase.rpc('register_referral', { p_new_user_id: userId, p_referrer_id: referrerId });
-          }
-
-
-          await sendTelegramMessage(botToken, userId, ONBOARDING_WELCOME, ONBOARDING_SEARCH_KEYBOARD);
-          return new Response('OK', { status: 200 });
-        }
 
         if (!canChooseProfile(existingUser.created_at)) {
           await sendTelegramMessage(botToken, userId, ONBOARDING_WELCOME, ONBOARDING_SEARCH_KEYBOARD);

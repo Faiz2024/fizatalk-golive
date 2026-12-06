@@ -1,5 +1,10 @@
 # Roadmap
 
+## Survei sumber pengguna baru (6 Des 2026)
+- [ ] Terapkan lima pilihan sumber hanya untuk pengguna baru, simpan sekali via RPC, lalu ubah pesan ke persetujuan dan Cari Partner tanpa menyebut Premium.
+- [ ] Uji pendaftaran, klik ulang, input tidak valid, pengguna lama, referal dan pencarian; terapkan perubahan Supabase.
+- [ ] Verifikasi alur Telegram produksi melalui Railway — memerlukan penerapan Railway dari kode terbaru dan interaksi akun Telegram.
+
 ## Onboarding ringan (5 Des 2026)
 - [x] Tampilkan persetujuan TOS ringkas, usia 18+, dan tombol Cari Partner di awal.
 - [x] Tunda pengisian gender/lokasi hingga 24 jam setelah pendaftaran; samakan /start, pencarian, dan tombol lama tanpa menghentikan chat.
