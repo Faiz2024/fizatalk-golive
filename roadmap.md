@@ -1,8 +1,8 @@
 # Roadmap
 
 ## Survei sumber pengguna baru (6 Des 2026)
-- [ ] Terapkan lima pilihan sumber hanya untuk pengguna baru, simpan sekali via RPC, lalu ubah pesan ke persetujuan dan Cari Partner tanpa menyebut Premium.
-- [ ] Uji pendaftaran, klik ulang, input tidak valid, pengguna lama, referal dan pencarian; terapkan perubahan Supabase.
+- [x] Terapkan lima pilihan sumber hanya untuk pengguna baru, simpan sekali via RPC, lalu ubah pesan ke persetujuan dan Cari Partner tanpa menyebut Premium.
+- [x] 13 tes Deno lulus termasuk alur /start → sumber → persetujuan → pencarian; tes SQL pengguna lama/baru, lima sumber, klik ulang, validasi dan referal lulus, 0 akun uji tersisa; migrasi serta telegram-webhook Supabase diterapkan.
 - [ ] Verifikasi alur Telegram produksi melalui Railway — memerlukan penerapan Railway dari kode terbaru dan interaksi akun Telegram.
 
 ## Onboarding ringan (5 Des 2026)
