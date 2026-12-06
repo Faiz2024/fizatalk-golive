@@ -32,7 +32,7 @@ export async function handleAcquisitionCallback(query: any, db: any,
     parse_mode: 'HTML', text: ONBOARDING_WELCOME, reply_markup: ONBOARDING_SEARCH_KEYBOARD,
   });
   // Selection is persisted even if Telegram temporarily rejects the edit; /start retries the welcome.
-  if (edited?.ok === false && !String(edited.description).includes('message is not modified')) {
+  if (!edited || (edited.ok === false && !String(edited.description).includes('message is not modified'))) {
     await call('sendMessage', { chat_id: query.from.id, parse_mode: 'HTML',
       text: ONBOARDING_WELCOME, reply_markup: ONBOARDING_SEARCH_KEYBOARD });
   }

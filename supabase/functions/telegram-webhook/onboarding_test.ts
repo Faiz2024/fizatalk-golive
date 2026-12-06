@@ -33,9 +33,16 @@ Deno.test('alur pengguna baru: start tidak meminta profil, tombol mencari memaka
     let result: any;
     if (url.hostname === 'api.telegram.org') result = { ok: true, result: { message_id: 1 } };
     else if (url.pathname.endsWith('/get_chat_envelope')) result = { user };
-    else if (url.pathname.endsWith('/telegram_users') && init?.method === 'POST') {
-      user = { ...body, gender: null, location: null, created_at: new Date().toISOString() };
-      result = null;
+    else if (url.pathname.endsWith('/register_onboarding_start')) {
+      user ??= { id: body.p_user_id, gender: null, location: null, acquisition_source: null,
+        acquisition_pending: true, created_at: new Date().toISOString() };
+      result = { success: true, user };
+    } else if (url.pathname.endsWith('/set_acquisition_source')) {
+      if (user.acquisition_pending) {
+        user.acquisition_source = body.p_source;
+        user.acquisition_pending = false;
+      }
+      result = { success: true, source: user.acquisition_source };
     } else if (url.pathname.endsWith('/telegram_users')) result = user;
     else if (url.pathname.endsWith('/comprehensive_search_action')) result = { success: true, matched: false };
     else throw new Error(`Unexpected test request: ${url.pathname}`);
@@ -52,7 +59,20 @@ Deno.test('alur pengguna baru: start tidak meminta profil, tombol mencari memaka
     assertEquals(user.gender, null);
     assertEquals(user.location, null);
     assertEquals(calls.some(call => call.path.endsWith('/update_user_gender')), false);
-    // The actual welcome button is used to reconstruct the next step, not a guessed callback.
+    // Reconstruct the survey -> consent -> search flow from the actual bot responses.
+    const survey = calls.find(call => call.body?.reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data === 'acq:tiktok');
+    assert(survey);
+    assertEquals(calls.filter(call => call.path.endsWith('/register_onboarding_start')).length, 1);
+    const sourceResponse = await handleTelegramWebhook(new Request('http://localhost/webhook', {
+      method: 'POST', headers,
+      body: JSON.stringify({ callback_query: { id: 'onboarding-source', from,
+        data: survey.body.reply_markup.inline_keyboard[0][0].callback_data,
+        message: { message_id: 1, chat: { id: from.id } } } }),
+    }));
+    assertEquals(sourceResponse.status, 200);
+    assertEquals(user.acquisition_source, 'tiktok');
+    assertEquals(user.acquisition_pending, false);
+    assertEquals(calls.filter(call => call.path.endsWith('/set_acquisition_source')).length, 1);
     const welcome = calls.find(call => call.body?.reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data === 'search_partner');
     assert(welcome);
     const callback = welcome.body.reply_markup.inline_keyboard[0][0].callback_data;

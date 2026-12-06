@@ -1117,6 +1117,8 @@ export type Database = {
       }
       telegram_users: {
         Row: {
+          acquisition_pending: boolean
+          acquisition_source: string | null
           cashout_draft: Json | null
           chat_end_count: number | null
           chats_since_premium_shadow: number
@@ -1184,6 +1186,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          acquisition_pending?: boolean
+          acquisition_source?: string | null
           cashout_draft?: Json | null
           chat_end_count?: number | null
           chats_since_premium_shadow?: number
@@ -1250,6 +1254,8 @@ export type Database = {
           verification_status?: string
         }
         Update: {
+          acquisition_pending?: boolean
+          acquisition_source?: string | null
           cashout_draft?: Json | null
           chat_end_count?: number | null
           chats_since_premium_shadow?: number
@@ -1780,6 +1786,15 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      register_onboarding_start: {
+        Args: {
+          p_first_name: string
+          p_referrer_id?: number
+          p_user_id: number
+          p_username?: string
+        }
+        Returns: Json
+      }
       register_referral: {
         Args: { p_new_user_id: number; p_referrer_id: number }
         Returns: Json
@@ -1850,6 +1865,10 @@ export type Database = {
           p_user_id: number
           p_username?: string
         }
+        Returns: Json
+      }
+      set_acquisition_source: {
+        Args: { p_source: string; p_user_id: number }
         Returns: Json
       }
       set_admin_report_card_message: {
