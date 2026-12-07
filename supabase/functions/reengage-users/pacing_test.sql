@@ -13,13 +13,13 @@ BEGIN
       (-903001, 'fresh-boundary', 'idle', now() - interval '3 days', NULL),
       (-903002, 'fresh-returning', 'idle', now() - interval '3 days' - interval '1 microsecond', now() - interval '8 days'),
       (-903003, 'too-recent', 'idle', now() - interval '3 days' + interval '1 second', NULL),
-      (-903004, 'cooldown', 'idle', now() - interval '3 days' - interval '2 microseconds', now() - interval '6 days');
+      (-903004, 'cooldown', 'idle', now() - interval '3 days' - interval '2 microseconds', now() - interval '4 days');
     INSERT INTO public.telegram_users(id, first_name, state, last_active)
     SELECT -904000-g, 'fresh-fixture', 'idle', now()-interval '3 days'-g*interval '1 millisecond'
     FROM generate_series(1,80) g;
 
     INSERT INTO public.bot_settings(key, value) VALUES
-      ('reengage_daily_plan','{}'),
+      ('reengage_daily_plan',jsonb_build_object('date',(now() AT TIME ZONE 'Asia/Jakarta')::date,'cadence','3-5-8','warm',1000,'cold',1000)::text),
       ('reengage_drip_lease', (now()-interval '1 second')::text),
       ('reengage_cursor_warm', jsonb_build_object('at', now()-interval '14 days','id',9223372036854775807)::text),
       ('reengage_cursor_cold', 'null')

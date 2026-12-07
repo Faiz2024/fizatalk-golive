@@ -29,7 +29,7 @@ BEGIN
     SELECT -907000-g,'idle',test_now-interval '100 days'-g*interval '1 microsecond' FROM generate_series(1,40) g;
     INSERT INTO public.bot_settings(key,value) VALUES
       ('reengage_drip_lease',(test_now-interval '1 second')::text),
-      ('reengage_daily_plan',jsonb_build_object('date',(test_now AT TIME ZONE 'Asia/Jakarta')::date,'warm',1000,'cold',1000)::text),
+      ('reengage_daily_plan',jsonb_build_object('date',(test_now AT TIME ZONE 'Asia/Jakarta')::date,'cadence','3-5-8','warm',1000,'cold',1000)::text),
       ('reengage_cursor_cold',jsonb_build_object('at',test_now-interval '100 days'+interval '1 second','id',9223372036854775807)::text)
     ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value;
     -- A refresh shrinking the eligible aggregate must not shrink the frozen daily target.
