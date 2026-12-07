@@ -39,7 +39,7 @@ BEGIN
         + greatest(0,ceil((1320-greatest(1140,v_minutes))/2.0)::int)*20) ELSE 11400 END;
     v_cap := least(40,ceil(1000.0*(CASE WHEN v_minutes>=1140 AND v_minutes<1320 THEN 20 ELSE 40 END)/v_slots)::int);
     SELECT count(*) INTO n FROM jsonb_array_elements(receipts) r
-    WHERE (r->>'last_active')::timestamptz >= now()-interval '21 days';
+    WHERE (r->>'last_active')::timestamptz > now()-interval '16 days';
     IF n <> v_cap THEN RAISE EXCEPTION 'Dynamic warm quota expected %, got %', v_cap,n; END IF;
     IF jsonb_array_length(receipts) > 40 THEN RAISE EXCEPTION 'Batch exceeds 40'; END IF;
     SELECT count(*) INTO n FROM jsonb_array_elements(receipts) r WHERE (r->>'id')::bigint IN (-903001,-903002);
