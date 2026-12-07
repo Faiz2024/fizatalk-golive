@@ -3,6 +3,10 @@ DO $test$
 DECLARE
   receipts jsonb;
   plan jsonb;
+  v_minutes integer;
+  v_slots integer;
+  v_capacity integer;
+  v_expected_warm integer;
   v_today date := (now() AT TIME ZONE 'Asia/Jakarta')::date;
 BEGIN
   BEGIN
@@ -69,7 +73,14 @@ BEGIN
     IF (plan->>'warm')::int<>280 THEN RAISE EXCEPTION 'Rolling 5-day target expected 280, got %',plan->>'warm'; END IF;
     IF (plan->>'cold')::int<>400 THEN RAISE EXCEPTION 'Rolling 8-day target expected 400, got %',plan->>'cold'; END IF;
 
-    -- Raw targets 4.080 + 10.200 must be scaled to the safe 11.400 daily capacity.
+    -- Raw targets 4.080 + 10.200 must fit the full-day or remaining-day capacity.
+    v_minutes := extract(hour FROM now() AT TIME ZONE 'Asia/Jakarta')::int*60 + extract(minute FROM now() AT TIME ZONE 'Asia/Jakarta')::int;
+    v_slots := CASE WHEN v_minutes>=660 AND v_minutes<1320 THEN
+      greatest(1,greatest(0,ceil((1140-greatest(660,v_minutes))/2.0)::int)*40
+        +greatest(0,ceil((1320-greatest(1140,v_minutes))/2.0)::int)*20)
+      ELSE 11400 END;
+    v_capacity := least(11400,v_slots);
+    v_expected_warm := round(v_capacity*4080/14280.0)::int;
     UPDATE public.reengagement_daily_stats SET eligible_count=100000, eligible_7d=20000, eligible_30d=80000 WHERE date=v_today;
     INSERT INTO public.bot_settings(key,value) VALUES
       ('reengage_daily_plan','{}'),
@@ -77,10 +88,10 @@ BEGIN
     ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value;
     PERFORM public.claim_reengagement_candidates(NULL);
     SELECT value::jsonb INTO plan FROM public.bot_settings WHERE key='reengage_daily_plan';
-    IF (plan->>'warm')::int<>3257 OR (plan->>'cold')::int<>8143 THEN
-      RAISE EXCEPTION 'Capacity-scaled targets expected 3257/8143, got %/%',plan->>'warm',plan->>'cold';
+    IF (plan->>'warm')::int<>v_expected_warm OR (plan->>'cold')::int<>v_capacity-v_expected_warm THEN
+      RAISE EXCEPTION 'Capacity-scaled targets expected %/% , got %/%',v_expected_warm,v_capacity-v_expected_warm,plan->>'warm',plan->>'cold';
     END IF;
-    IF (plan->>'warm')::int+(plan->>'cold')::int<>11400 THEN RAISE EXCEPTION 'Safe daily capacity exceeded'; END IF;
+    IF (plan->>'warm')::int+(plan->>'cold')::int<>v_capacity THEN RAISE EXCEPTION 'Safe remaining capacity not respected'; END IF;
 
     RAISE EXCEPTION USING ERRCODE='Z0001', MESSAGE='tests_passed_rollback';
   EXCEPTION WHEN SQLSTATE 'Z0001' THEN

@@ -19,7 +19,7 @@ BEGIN
     FROM generate_series(1,80) g;
 
     INSERT INTO public.bot_settings(key, value) VALUES
-      ('reengage_daily_plan',jsonb_build_object('date',(now() AT TIME ZONE 'Asia/Jakarta')::date,'cadence','3-5-8','warm',1000,'cold',1000)::text),
+      ('reengage_daily_plan',jsonb_build_object('date',(now() AT TIME ZONE 'Asia/Jakarta')::date,'cadence','3-5-8','pace','remaining-v1','warm',1000,'cold',1000)::text),
       ('reengage_drip_lease', (now()-interval '1 second')::text),
       ('reengage_cursor_warm', jsonb_build_object('at', now()-interval '14 days','id',9223372036854775807)::text),
       ('reengage_cursor_cold', 'null')
