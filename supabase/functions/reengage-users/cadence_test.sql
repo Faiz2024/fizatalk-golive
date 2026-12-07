@@ -69,6 +69,19 @@ BEGIN
     IF (plan->>'warm')::int<>280 THEN RAISE EXCEPTION 'Rolling 5-day target expected 280, got %',plan->>'warm'; END IF;
     IF (plan->>'cold')::int<>400 THEN RAISE EXCEPTION 'Rolling 8-day target expected 400, got %',plan->>'cold'; END IF;
 
+    -- Raw targets 4.080 + 10.200 must be scaled to the safe 11.400 daily capacity.
+    UPDATE public.reengagement_daily_stats SET eligible_count=100000, eligible_7d=20000, eligible_30d=80000 WHERE date=v_today;
+    INSERT INTO public.bot_settings(key,value) VALUES
+      ('reengage_daily_plan','{}'),
+      ('reengage_drip_lease',(now()-interval '1 second')::text)
+    ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value;
+    PERFORM public.claim_reengagement_candidates(NULL);
+    SELECT value::jsonb INTO plan FROM public.bot_settings WHERE key='reengage_daily_plan';
+    IF (plan->>'warm')::int<>3257 OR (plan->>'cold')::int<>8143 THEN
+      RAISE EXCEPTION 'Capacity-scaled targets expected 3257/8143, got %/%',plan->>'warm',plan->>'cold';
+    END IF;
+    IF (plan->>'warm')::int+(plan->>'cold')::int<>11400 THEN RAISE EXCEPTION 'Safe daily capacity exceeded'; END IF;
+
     RAISE EXCEPTION USING ERRCODE='Z0001', MESSAGE='tests_passed_rollback';
   EXCEPTION WHEN SQLSTATE 'Z0001' THEN
     RAISE NOTICE '+3/+5/+8 boundaries, exclusions and rolling quotas passed; all writes rolled back';
