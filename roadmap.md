@@ -3,7 +3,7 @@
 ## Jeda re-engagement +3, +5, +8 hari (7 Des 2026)
 - [x] Terapkan pengingat pertama setelah 3 hari, kedua setelah 5 hari, dan berikutnya setiap 8 hari melalui RPC atomik.
 - [x] Rata-rata bergerak 5/8 hari membekukan target harian; total diskalakan maksimal 11.400/hari, batas 40/20 dan prioritas pengguna 3–4 hari tetap berlaku.
-- [ ] Uji batas jeda, rumus kuota, regresi pengiriman, serta verifikasi target aktif setelah migrasi.
+- [x] Lima pengujian SQL transaksional dan tiga tes pengirim lulus; target transisi aktif 7.710 (2.116 hangat + 5.594 lanjutan), pengiriman produksi berjalan, dan 0 akun uji tersisa.
 
 ## Survei sumber pengguna baru (6 Des 2026)
 - [x] Terapkan lima pilihan sumber hanya untuk pengguna baru, simpan sekali via RPC, lalu ubah pesan ke persetujuan dan Cari Partner tanpa menyebut Premium.
