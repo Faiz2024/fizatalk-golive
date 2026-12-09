@@ -22,3 +22,4 @@
 
 - Keep the deferred-profile age gate in the search and profile-update RPCs, mirrored by the shared onboarding policy; use elapsed hours and preserve unknown gender/location rather than inventing matching attributes.
 - Register first-start acquisition surveys and referral attribution in one service-role-only RPC; save the first valid source atomically and exempt existing users, avoiding extra reads and repeat writes.
+- Keep gender-specific re-engagement copy in `_shared/reengagement-gender-copy.ts` as text overrides of existing template keys, fetched with one batch gender lookup; this keeps A/B stats per key and avoids changing the claim RPC.
