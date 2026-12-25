@@ -59,7 +59,6 @@ export function buildPremiumNormalKeyboard(referralRow: any[]): any {
     inline_keyboard: [
       [{ text: `📦 ${week.label} - ${rupiah(week.price)}`, callback_data: 'buy_premium_normal_7' }],
       [{ text: `📦 ${month.label} - ${rupiah(month.price)}`, callback_data: 'buy_premium_normal_30' }],
-      referralRow,
     ],
   };
 }
