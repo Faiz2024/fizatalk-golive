@@ -2163,7 +2163,7 @@ ${getPremiumBenefitsText()}
 
 // Helper function to build premium purchase keyboard (normal prices)
 function buildPremiumNormalKeyboard(): any {
-  return sharedPremiumNormalKeyboard(buildReferralButtonRow());
+  return sharedPremiumNormalKeyboard();
 }
 
 // Helper function to send premium offer with photo
@@ -2828,7 +2828,6 @@ function getActionTypeFromCallback(callbackData: string): string {
   if (callbackData.startsWith('chat_next')) return 'chat_next';
   if (callbackData.startsWith('chat_stop')) return 'chat_stop';
   if (callbackData.startsWith('call_accept_') || callbackData.startsWith('call_reject_')) return 'call_invite';
-  if (callbackData.startsWith('referral_claim')) return 'referral_claim';
   if (callbackData === 'channel_later_next') return 'channel_later_next';
   if (callbackData === 'channel_later_stop') return 'channel_later_stop';
   if (callbackData.startsWith('send_gift_')) return 'send_gift';
@@ -2862,109 +2861,6 @@ function getActionTypeFromCallback(callbackData: string): string {
   if (callbackData.startsWith('admin_warnm_') || callbackData.startsWith('admin_blockm_')) return 'admin_media_action';
   if (callbackData.startsWith('ca_')) return 'channel_agent';
   return 'default';
-}
-
-// HELPER: Samarkan identitas untuk pengumuman publik
-function maskIdentity(username?: string | null, firstName?: string | null): string {
-  const raw = (username || firstName || '').trim();
-  if (!raw) return 'Pengguna FizaTalk';
-  const prefix = username ? '@' : '';
-  if (raw.length <= 4) return `${prefix}${raw.slice(0, 1)}***`;
-  return `${prefix}${raw.slice(0, 3)}***${raw.slice(-1)}`;
-}
-
-function maskNumber(num?: string | null): string {
-  const raw = (num || '').replace(/\D/g, '');
-  if (raw.length <= 7) return raw ? `${raw.slice(0, 2)}****` : '****';
-  return `${raw.slice(0, 4)}****${raw.slice(-3)}`;
-}
-
-// HELPER: Auto-post pengumuman bonus referal cair ke channel resmi (fire-and-forget)
-async function postCashoutToChannel(botToken: string, data: {
-  username?: string | null;
-  firstName?: string | null;
-  amount?: number | null;
-  type?: string | null;
-  number?: string | null;
-  qualified?: number | null;
-}): Promise<void> {
-  try {
-    const amount = Number(data.amount || 50000);
-    const amountText = `Rp${amount.toLocaleString('id-ID')}`;
-    const ewallet = (data.type || '').toUpperCase() || 'E-WALLET';
-    const qualified = Number(data.qualified || 0);
-    const botUsername = Deno.env.get('BOT_USERNAME') || 'FizaTalkBot';
-
-    const text = `💸 <b>BONUS REFERAL CAIR!</b>\n\n` +
-      `👤 Penerima : <b>${maskIdentity(data.username, data.firstName)}</b>\n` +
-      `💰 Nominal  : <b>${amountText}</b>\n` +
-      `🏦 Metode   : <b>${ewallet}</b> (${maskNumber(data.number)})\n` +
-      (qualified > 0 ? `👥 Teman sah: <b>${qualified} orang</b>\n` : '') +
-      `🕒 ${formatDateTimeWIB(new Date())}\n\n` +
-      `Ajak temanmu ke FizaTalk, kumpulkan 100 teman sah, dan tarik bonus ${amountText} ke e-wallet-mu!`;
-
-    const res = await fetch(`${TELEGRAM_API}${botToken}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: '@FizaTalkCh',
-        text,
-        parse_mode: 'HTML',
-        disable_web_page_preview: true,
-        reply_markup: {
-          inline_keyboard: [[{ text: '🚀 Mulai Ajak Teman', url: `https://t.me/${botUsername}?start=referral` }]]
-        }
-      })
-    });
-
-    if (!res.ok) {
-      const errJson = await res.json().catch(() => ({}));
-      console.error('[CASHOUT CHANNEL] Gagal posting:', JSON.stringify(errJson));
-    }
-  } catch (error) {
-    console.error('[CASHOUT CHANNEL] System Exception:', error);
-  }
-}
-
-// HELPER: Format nominal rupiah gaya Indonesia
-function formatRupiah(amount: unknown): string {
-  const n = Number(amount);
-  return `Rp${(Number.isFinite(n) && n > 0 ? n : 50000).toLocaleString('id-ID')}`;
-}
-
-// HELPER: Pengumuman penyesuaian nominal bonus ke channel resmi (fire-and-forget)
-async function postBonusChangeToChannel(botToken: string, oldAmount: number, newAmount: number): Promise<void> {
-  try {
-    const botUsername = Deno.env.get('BOT_USERNAME') || 'FizaTalkBot';
-    const text = `📢 <b>PENYESUAIAN BONUS REFERAL</b>\n\n` +
-      `Mulai sekarang, bonus penarikan referal menjadi\n` +
-      `💰 <b>${formatRupiah(newAmount)}</b> (sebelumnya ${formatRupiah(oldAmount)})\n\n` +
-      `Syarat tetap: kumpulkan <b>100 teman sah</b>, lalu tarik bonus ke e-wallet-mu.\n\n` +
-      `🕒 ${formatDateTimeWIB(new Date())}`;
-
-    const res = await fetch(`${TELEGRAM_API}${botToken}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: '@FizaTalkCh',
-        text,
-        parse_mode: 'HTML',
-        disable_web_page_preview: true,
-        reply_markup: {
-          inline_keyboard: [[{ text: '🚀 Mulai Ajak Teman', url: `https://t.me/${botUsername}?start=referral` }]]
-        }
-      })
-    });
-
-    if (!res.ok) {
-      const errJson = await res.json().catch(() => ({}));
-      console.error('[BONUS CHANGE CHANNEL] Gagal posting:', JSON.stringify(errJson));
-      throw new Error('post_failed');
-    }
-  } catch (error) {
-    console.error('[BONUS CHANGE CHANNEL] System Exception:', error);
-    throw error;
-  }
 }
 
 function databaseFailureResponse(botToken: string, update: TelegramUpdate): Response {
@@ -3039,39 +2935,6 @@ async function denyPremiumIfBlocked(supabase: any, botToken: string, userId: num
   await answerCallbackQuery(botToken, queryId, '🚫 Akun Anda sedang diblokir/dibatasi. Premium tidak dapat dibeli selama pemblokiran aktif.', true);
   return new Response('OK', { status: 200 });
 }
-
-// HELPER: Command admin /setbonus untuk mengubah nominal tarik bonus referal
-async function handleSetBonusCommand(supabase: any, botToken: string, userId: number, text: string): Promise<void> {
-  const adminChatId = Deno.env.get('TELEGRAM_CS_CHAT_ID');
-  if (!adminChatId || String(userId) !== String(adminChatId)) return;
-
-  const arg = text.replace(/^\/set(bonus|nominal)(@\S+)?/i, '').replace(/[^0-9]/g, '').trim();
-
-  if (!arg) {
-    const { data: current } = await supabase.rpc('get_referral_status', { p_user_id: userId });
-    await sendTelegramMessage(botToken, userId,
-      `💰 <b>Nominal Bonus Referal</b>\n\nSaat ini: <b>${formatRupiah(current?.cashout_amount)}</b>\n\nUbah dengan: <code>/setbonus 75000</code>\n(kelipatan 1.000, antara Rp10.000 dan Rp1.000.000)`);
-    return;
-  }
-
-  const amount = parseInt(arg, 10);
-  const { data: res, error } = await supabase.rpc('set_referral_cashout_amount', { p_amount: amount, p_admin_id: userId });
-
-  if (error || !res?.success) {
-    await sendTelegramMessage(botToken, userId,
-      '⚠️ Nominal tidak valid. Gunakan kelipatan 1.000 antara Rp10.000 dan Rp1.000.000.\nContoh: <code>/setbonus 75000</code>');
-    return;
-  }
-
-  await sendTelegramMessage(botToken, userId,
-    `✅ <b>Nominal Bonus Diperbarui</b>\n\n💰 Baru: <b>${formatRupiah(res.new_amount)}</b>\n📉 Sebelumnya: ${formatRupiah(res.old_amount)}\n🕒 ${formatDateTimeWIB(new Date())}`);
-
-  if (res.changed) {
-    postBonusChangeToChannel(botToken, Number(res.old_amount), Number(res.new_amount))
-      .catch(() => sendTelegramMessage(botToken, userId, '⚠️ Nominal sudah tersimpan, tapi pengumuman ke channel gagal dikirim.').catch(() => {}));
-  }
-}
-
 
 // HELPER: Auto-post stiker preview ke Channel resmi
 async function postStickerToChannel(botToken: string, packName: string, previewStickerId: string): Promise<void> {
@@ -4110,7 +3973,6 @@ Anda adalah 1 dari 50 pengguna yang berhak mendapatkan <b>PENAWARAN SPESIAL 1 KA
       [{ text: '👑 1 Tahun / 𝑅̶𝑝̶4̶9̶9̶.̶0̶0̶0̶ ➡️ Rp 99.000 (Hemat 80%)', callback_data: 'special_buy_premium_365' }],
       [{ text: '🔥 30 Hari / 𝑅̶𝑝̶6̶0̶.̶0̶0̶0̶ ➡️ Rp 15.000 (1x)', callback_data: 'special_buy_premium_30' }],
       [{ text: '🔥 7 Hari / 𝑅̶𝑝̶2̶5̶.̶0̶0̶0̶ ➡️ Rp 10.000 (1x)', callback_data: 'special_buy_premium_7' }],
-      buildReferralButtonRow()
 
     ]
   };
@@ -5811,160 +5673,6 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         return new Response('OK', { status: 200 });
       }
 
-      // === ADMIN: proses bonus referal ===
-      if (callbackData.startsWith('admin_cashout_')) {
-        const adminChatId = Deno.env.get('TELEGRAM_CS_CHAT_ID');
-        const fromChatId = message?.chat?.id?.toString();
-        if (!adminChatId || fromChatId !== adminChatId) {
-          await answerCallbackQuery(botToken, query.id, '⛔ Hanya admin.', true);
-          return new Response('OK', { status: 200 });
-        }
-
-        const isPaid = callbackData.startsWith('admin_cashout_paid_');
-        const isRejectMenu = callbackData.startsWith('admin_cashout_reject_');
-        const isInvalidInput = callbackData.startsWith('admin_cashout_bad_');
-        const isNonOrganic = callbackData.startsWith('admin_cashout_fraud_');
-        const isBack = callbackData.startsWith('admin_cashout_back_');
-        const requestId = callbackData.replace(
-          isPaid ? 'admin_cashout_paid_'
-            : isRejectMenu ? 'admin_cashout_reject_'
-              : isInvalidInput ? 'admin_cashout_bad_'
-                : isNonOrganic ? 'admin_cashout_fraud_'
-                  : 'admin_cashout_back_',
-          ''
-        );
-
-        if (!requestId || (!isPaid && !isRejectMenu && !isInvalidInput && !isNonOrganic && !isBack)) {
-          await answerCallbackQuery(botToken, query.id, '⚠️ Pilihan tidak valid.', true);
-          return new Response('OK', { status: 200 });
-        }
-
-        if (isRejectMenu || isBack) {
-          answerCallbackQuery(botToken, query.id).catch(() => {});
-          if (message?.message_id) {
-            const keyboard = isRejectMenu
-              ? {
-                  inline_keyboard: [
-                    [{ text: '✏️ Salah Input Data', callback_data: `admin_cashout_bad_${requestId}` }],
-                    [{ text: '🚫 Teman Tidak Valid/Tidak Organik', callback_data: `admin_cashout_fraud_${requestId}` }],
-                    [{ text: '⬅️ Kembali', callback_data: `admin_cashout_back_${requestId}` }]
-                  ]
-                }
-              : {
-                  inline_keyboard: [[
-                    { text: '✅ Sudah Dikirim', callback_data: `admin_cashout_paid_${requestId}` },
-                    { text: '❌ Tolak', callback_data: `admin_cashout_reject_${requestId}` }
-                  ]]
-                };
-
-            await fetch(`${TELEGRAM_API}${botToken}/editMessageText`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                chat_id: message.chat.id,
-                message_id: message.message_id,
-                text: message.text || 'Permintaan bonus referal',
-                parse_mode: 'HTML',
-                reply_markup: keyboard
-              })
-            });
-          }
-          return new Response('OK', { status: 200 });
-        }
-
-        const { data: proc, error: procErr } = isPaid
-          ? await supabase.rpc('process_referral_cashout', {
-              p_request_id: requestId,
-              p_action: 'paid',
-              p_admin_id: userId
-            })
-          : await supabase.rpc('reject_referral_cashout', {
-              p_request_id: requestId,
-              p_reason: isNonOrganic ? 'non_organic' : 'invalid_input',
-              p_admin_id: userId
-            });
-
-        if (procErr || !proc?.success) {
-          await answerCallbackQuery(botToken, query.id, proc?.error === 'already_processed' ? 'Sudah diproses sebelumnya.' : '⚠️ Gagal memproses.', true);
-          if (procErr) {
-            console.error('Referral cashout processing failed:', procErr);
-            return databaseFailureResponse(botToken, update);
-          }
-          return new Response('OK', { status: 200 });
-        }
-
-        answerCallbackQuery(
-          botToken,
-          query.id,
-          isPaid ? '✅ Ditandai sudah dikirim.'
-            : isNonOrganic ? `❌ Ditolak. ${proc.deleted_count ?? 0} akun dihapus.`
-              : '❌ Ditolak karena salah input.'
-        ).catch(() => {});
-
-        if (message?.message_id) {
-          const statusLine = isPaid
-            ? `\n\n✅ <b>SUDAH DIKIRIM</b> oleh <code>${userId}</code>\n🕒 ${formatDateTimeWIB(new Date())}`
-            : isNonOrganic
-              ? `\n\n❌ <b>DITOLAK — TEMAN TIDAK ORGANIK</b>\n🗑 Akun undangan dihapus: <b>${proc.deleted_count ?? 0}</b>\n👮 Admin: <code>${userId}</code>\n🕒 ${formatDateTimeWIB(new Date())}`
-              : `\n\n❌ <b>DITOLAK — SALAH INPUT DATA</b>\n👮 Admin: <code>${userId}</code>\n🕒 ${formatDateTimeWIB(new Date())}`;
-          fetch(`${TELEGRAM_API}${botToken}/editMessageText`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chat_id: message.chat.id,
-              message_id: message.message_id,
-              text: `${message.text || 'Permintaan bonus referal'}${statusLine}`,
-              parse_mode: 'HTML'
-            })
-          }).catch(() => {});
-          // Lepas sematan setelah admin memproses
-          fetch(`${TELEGRAM_API}${botToken}/unpinChatMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ chat_id: message.chat.id, message_id: message.message_id })
-          }).catch(() => {});
-        }
-
-        if (isPaid) {
-          await sendTelegramMessage(botToken, proc.user_id,
-            `🎉 <b>BONUS TERKIRIM!</b>\n\n💵 ${formatRupiah(proc.amount)} sudah dikirim ke <b>${proc.type}</b> <code>${proc.number}</code>.\n\nTerima kasih sudah mengajak teman-temanmu! 🙌`);
-
-          // Pengumuman publik ke channel (fire-and-forget, identitas disamarkan)
-          postCashoutToChannel(botToken, {
-            username: proc.username,
-            firstName: proc.first_name,
-            amount: proc.amount,
-            type: proc.type,
-            number: proc.number,
-            qualified: proc.qualified_at_request
-          }).catch(() => {});
-        } else if (isNonOrganic && !proc.is_premium) {
-          const blockedKeyboard = {
-            inline_keyboard: [
-              [{ text: '💸 Pemulihan Akun - ⭐ 99', callback_data: 'pay_fine' }]
-            ]
-          };
-          await sendTelegramMessage(botToken, proc.user_id,
-            `🚫 <b>AKUN ANDA DIBLOKIR</b>\n\n❌ Penarikan bonus ditolak karena teman yang diundang terdeteksi <b>tidak valid/tidak organik</b>.\n\n🗑 Seluruh akun hasil undangan langsung Anda telah dihapus. Akses bot Anda diblokir untuk menjaga keamanan program referal.\n\n🔓 <b>CARA MEMBUKA BLOKIR:</b>\n\n1️⃣ Biaya administrasi pemulihan akun sebesar <b>⭐ 99</b>.\n2️⃣ Upgrade ke <b>Premium</b>.`,
-            blockedKeyboard);
-        } else if (isNonOrganic) {
-          await sendTelegramMessage(botToken, proc.user_id,
-            `⚠️ <b>Permintaan Bonus Ditolak</b>\n\nPenarikan bonus ditolak karena teman yang diundang terdeteksi <b>tidak valid/tidak organik</b>. Seluruh akun hasil undangan langsung Anda telah dihapus.\n\nKarena Premium Anda masih aktif, akun Anda tidak diblokir.`);
-        } else {
-          await sendTelegramMessage(botToken, proc.user_id,
-            `⚠️ <b>Permintaan Bonus Ditolak</b>\n\nData penerima tidak valid atau tidak dapat diverifikasi. Kamu bisa mengajukan lagi dari menu referal dengan data yang benar.`);
-        }
-
-        if (isNonOrganic && Array.isArray(proc.affected_partner_ids)) {
-          await Promise.allSettled(proc.affected_partner_ids.map((partnerId: number) =>
-            sendTelegramMessage(botToken, partnerId,
-              '⚠️ Partner Anda tidak lagi tersedia. Silakan tekan Cari Partner untuk menemukan partner baru.')
-          ));
-        }
-        return new Response('OK', { status: 200 });
-      }
-
-
 
       if (callbackData.startsWith('show_premium_offer')) {
         const denied = await denyPremiumIfBlocked(supabase, botToken, userId, query.id, update);
@@ -7048,7 +6756,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
 
     // ... kode sebelumnya (setelah const text = message.text) ...
 
-    let currentUser: { state: string; partner_id: number | null; cashout_draft?: any } | null = null;
+    let currentUser: { state: string; partner_id: number | null } | null = null;
 
     // Satu RPC membaca data pengguna sekaligus memvalidasi partner untuk relay chat.
     const { envelope: messageEnvelope, user: dbUser, error: dbError } = await getMessageContext(supabase, userId);
@@ -7129,40 +6837,6 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         return new Response('OK', { status: 200 });
       }
     }
-
-    // === HANDLER ISIAN DATA E-WALLET (BONUS REFERAL) ===
-    if (dbUser?.cashout_draft?.type && text && !text.startsWith('/')) {
-      const parsed = parseCashoutInput(text);
-      if (!parsed) {
-        await sendTelegramMessage(botToken, userId,
-          `⚠️ Format belum benar.\n\nKirim <b>nomor</b> dan <b>nama pemilik</b> dalam satu pesan.\nContoh:\n<code>081234567890 Budi Santoso</code>`,
-          { inline_keyboard: [[{ text: '⬅️ Kembali', callback_data: 'cashout_cancel' }]] });
-        return new Response('OK', { status: 200 });
-      }
-
-      const draftType = dbUser.cashout_draft.type;
-      const { data: saved } = await supabase.rpc('set_referral_cashout_draft', {
-        p_user_id: userId,
-        p_draft: { type: draftType, number: parsed.number, name: parsed.name, step: 'confirm' }
-      });
-
-      if (!saved?.success) {
-        await sendTelegramMessage(botToken, userId, '⚠️ Gagal menyimpan data, coba lagi dari menu referal.');
-        return new Response('OK', { status: 200 });
-      }
-
-      await sendTelegramMessage(botToken, userId,
-        `💵 <b>Konfirmasi Penarikan Bonus</b>\n\n💰 Jumlah: <b>${formatRupiah(saved?.cashout_amount)}</b>\n🏦 E-wallet: <b>${draftType}</b>\n📱 Nomor: <code>${parsed.number}</code>\n👤 Nama: <b>${escapeHtml(parsed.name)}</b>`,
-        {
-          inline_keyboard: [
-            [{ text: '✅ Kirim Permintaan', callback_data: 'cashout_confirm' }],
-            [{ text: '⬅️ Kembali', callback_data: 'cashout_cancel' }]
-          ]
-        });
-      return new Response('OK', { status: 200 });
-    }
-
-
 
 
     // === HANDLER BUKTI PEMBAYARAN QRIS MANUAL ===
@@ -7326,11 +7000,6 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         // COMMAND /REFERRAL - Buka menu referal saat chatting
         else if (text === '/referral' || text === '/referal') {
           await sendReferralMenu(supabase, botToken, userId);
-          isCommand = true;
-        }
-        // COMMAND /SETBONUS - Khusus admin, ubah nominal tarik bonus referal
-        else if (text === '/setbonus' || text.startsWith('/setbonus ') || text === '/setnominal' || text.startsWith('/setnominal ')) {
-          await handleSetBonusCommand(supabase, botToken, userId, text);
           isCommand = true;
         }
         else if (ADMIN_BLOCK_CMD.test(text) && String(userId) === String(Deno.env.get('TELEGRAM_CS_CHAT_ID'))) {
@@ -7660,10 +7329,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       else if (text === '/referral' || text === '/referal') {
         await sendReferralMenu(supabase, botToken, userId);
       }
-
-      else if (text === '/setbonus' || text.startsWith('/setbonus ') || text === '/setnominal' || text.startsWith('/setnominal ')) {
-        await handleSetBonusCommand(supabase, botToken, userId, text);
-      }
+        
       else if (ADMIN_BLOCK_CMD.test(text)) {
         const r = await handleAdminBlockCommand(supabase, botToken, userId, text, update);
         if (r) return r;
