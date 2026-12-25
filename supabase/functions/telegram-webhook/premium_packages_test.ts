@@ -10,27 +10,26 @@ import {
   premiumChangePackageCallback,
 } from '../_shared/premium-packages.ts';
 
-const referralRow = [{ text: '🎁 Premium Gratis dari Ajak Teman', callback_data: 'referral_menu' }];
-
 Deno.test('normal premium menu shows Rp 25.000 for 1 Minggu and Rp 60.000 for 1 Bulan', () => {
-  const keyboard = buildPremiumNormalKeyboard(referralRow);
-  assertEquals(keyboard.inline_keyboard.length, 3);
+  const keyboard = buildPremiumNormalKeyboard();
+  assertEquals(keyboard.inline_keyboard.length, 2);
   assertEquals(keyboard.inline_keyboard[0], [
     { text: '📦 1 Minggu - Rp 25.000', callback_data: 'buy_premium_normal_7' },
   ]);
   assertEquals(keyboard.inline_keyboard[1], [
     { text: '📦 1 Bulan - Rp 60.000', callback_data: 'buy_premium_normal_30' },
   ]);
-  assertEquals(keyboard.inline_keyboard[2], referralRow);
 });
 
 Deno.test('normal premium menu no longer offers 1 Hari or 1 Tahun', () => {
-  const keyboard = buildPremiumNormalKeyboard(referralRow);
+  const keyboard = buildPremiumNormalKeyboard();
   const callbacks = keyboard.inline_keyboard.flat().map((button: any) => button.callback_data);
+  assertEquals(callbacks.includes('referral_menu'), false);
   assertEquals(callbacks.includes('buy_premium_normal_1'), false);
   assertEquals(callbacks.includes('buy_premium_normal_365'), false);
   assertEquals(Object.keys(PREMIUM_NORMAL_PACKAGES), ['7', '30']);
 });
+
 
 Deno.test('promo premium menu shows every Rupiah price in the agreed order', () => {
   const keyboard = buildPremiumPromoKeyboard();
@@ -107,7 +106,7 @@ Deno.test('promo Stars invoice amounts remain unchanged after Rupiah labels retu
 });
 
 Deno.test('every normal and promo package option displays Rupiah instead of Stars', () => {
-  const buttons = [...buildPremiumPromoKeyboard().inline_keyboard, ...buildPremiumNormalKeyboard(referralRow).inline_keyboard]
+    const buttons = [...buildPremiumPromoKeyboard().inline_keyboard, ...buildPremiumNormalKeyboard().inline_keyboard]
     .flat()
     .filter((button: any) => button.callback_data?.startsWith('buy_premium_'));
   assertEquals(buttons.length, 7);
