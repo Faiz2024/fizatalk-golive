@@ -52,7 +52,7 @@ export const PREMIUM_NORMAL_PACKAGES: Record<'7' | '30', PremiumPackage> = {
   '30': { days: 30, price: 60000, stars: 249, label: '1 Bulan' },
 };
 
-export function buildPremiumNormalKeyboard(referralRow: any[]): any {
+export function buildPremiumNormalKeyboard(): any {
   const week = PREMIUM_NORMAL_PACKAGES['7'];
   const month = PREMIUM_NORMAL_PACKAGES['30'];
   return {
