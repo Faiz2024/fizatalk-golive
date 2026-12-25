@@ -11,9 +11,9 @@ BEGIN
     FROM generate_series(1,10) g;
     INSERT INTO public.telegram_users(id,last_active,state,last_reengagement_sent_at)
     VALUES (-902001,now()-interval '2 days','idle',NULL),
-      (-902002,now()-interval '3 days','idle',now()-interval '6 days'),
+      (-902002,now()-interval '3 days','idle',now()-interval '4 days'),
       (-902003,now()-interval '3 days','idle','2099-12-31T00:00:00+07'),
-      (-902004,now()-interval '100 days','idle',now()-interval '13 days');
+      (-902004,now()-interval '100 days','idle',now()-interval '6 days');
     INSERT INTO public.bot_settings(key,value) VALUES
       ('reengage_active_claims','[]'),
       ('reengage_drip_lease',(now()-interval '1 second')::text),

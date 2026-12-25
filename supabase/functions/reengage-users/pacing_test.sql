@@ -13,13 +13,13 @@ BEGIN
       (-903001, 'fresh-boundary', 'idle', now() - interval '3 days', NULL),
       (-903002, 'fresh-returning', 'idle', now() - interval '3 days' - interval '1 microsecond', now() - interval '8 days'),
       (-903003, 'too-recent', 'idle', now() - interval '3 days' + interval '1 second', NULL),
-      (-903004, 'cooldown', 'idle', now() - interval '3 days' - interval '2 microseconds', now() - interval '6 days');
+      (-903004, 'cooldown', 'idle', now() - interval '3 days' - interval '2 microseconds', now() - interval '4 days');
     INSERT INTO public.telegram_users(id, first_name, state, last_active)
     SELECT -904000-g, 'fresh-fixture', 'idle', now()-interval '3 days'-g*interval '1 millisecond'
     FROM generate_series(1,80) g;
 
     INSERT INTO public.bot_settings(key, value) VALUES
-      ('reengage_daily_plan','{}'),
+      ('reengage_daily_plan',jsonb_build_object('date',(now() AT TIME ZONE 'Asia/Jakarta')::date,'cadence','3-5-8','pace','remaining-v1','warm',1000,'cold',1000)::text),
       ('reengage_drip_lease', (now()-interval '1 second')::text),
       ('reengage_cursor_warm', jsonb_build_object('at', now()-interval '14 days','id',9223372036854775807)::text),
       ('reengage_cursor_cold', 'null')
@@ -39,7 +39,7 @@ BEGIN
         + greatest(0,ceil((1320-greatest(1140,v_minutes))/2.0)::int)*20) ELSE 11400 END;
     v_cap := least(40,ceil(1000.0*(CASE WHEN v_minutes>=1140 AND v_minutes<1320 THEN 20 ELSE 40 END)/v_slots)::int);
     SELECT count(*) INTO n FROM jsonb_array_elements(receipts) r
-    WHERE (r->>'last_active')::timestamptz >= now()-interval '21 days';
+    WHERE (r->>'last_active')::timestamptz > now()-interval '16 days';
     IF n <> v_cap THEN RAISE EXCEPTION 'Dynamic warm quota expected %, got %', v_cap,n; END IF;
     IF jsonb_array_length(receipts) > 40 THEN RAISE EXCEPTION 'Batch exceeds 40'; END IF;
     SELECT count(*) INTO n FROM jsonb_array_elements(receipts) r WHERE (r->>'id')::bigint IN (-903001,-903002);
